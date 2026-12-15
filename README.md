@@ -38,7 +38,10 @@ Sleep het venster aan de titel. Tik op de titel om het in te klappen. Met ✕ of
 
 ## Code
 
-- `spel/SpelStatus.kt`: verwerkt Power.log (puur Kotlin, met unit tests in `app/src/test`)
+- `spel/SpelStatus.kt`: verwerkt Power.log (puur Kotlin, met unit tests in `app/src/test`).
+  Hoe hij in elkaar zit en waarom, staat in `spelstatus-refactor-uitleg.md`
+- Tests: `./gradlew testDebugUnitTest`. Een geanonimiseerde `Power.log` in
+  `app/src/test/resources/replay/` wordt automatisch als replay-test gebruikt
 - `spel/DeckCode.kt`: deckcodes decoderen
 - `HsLogs.kt` / `Shell.kt`: logbestanden lezen via Shizuku
 - `KaartDB.kt`: kaartnamen en -kosten
