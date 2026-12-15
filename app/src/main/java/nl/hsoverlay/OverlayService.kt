@@ -25,9 +25,12 @@ import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import nl.hsoverlay.spel.BronKiezer
 import nl.hsoverlay.spel.DeckCode
 import nl.hsoverlay.spel.LogFragment
 import nl.hsoverlay.spel.SpelStatus
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 import kotlin.math.abs
@@ -60,7 +63,6 @@ class OverlayService : Service() {
     private var spel: SpelStatus? = null
     @Volatile private var melding = "Opstarten…"
     @Volatile private var bezig = true
-    private var proces: Process? = null
 
     private lateinit var wm: WindowManager
     private lateinit var params: WindowManager.LayoutParams
@@ -94,7 +96,6 @@ class OverlayService : Service() {
     override fun onDestroy() {
         actief = false
         bezig = false
-        proces?.destroy()
         hoofd.removeCallbacksAndMessages(null)
         if (::wortel.isInitialized) runCatching { wm.removeView(wortel) }
         super.onDestroy()
@@ -127,81 +128,157 @@ class OverlayService : Service() {
     }
 
     // ------------------------------------------------------------------ log lezen
+    /** Eén regel uit een van de twee bronnen, of een signaal. */
+    private class Invoer(val tekst: String, val vanLogcat: Boolean)
+    private val LIVE = Invoer("", false)
+    private val EINDE_BESTAND = Invoer("", false)
+    private val EINDE_LOGCAT = Invoer("", true)
+
+    @Volatile private var bronTekst = ""
+
     private fun leesLus() {
         val db = KaartDB.laad(this, Instellingen.taal(this)) { zetMelding(it) }
         if (db.aantal == 0) zetMelding("Geen kaartnamen (geen internet?); kaart-ID's worden getoond")
-        var huidigPad: String? = null
+        var logConfigGecontroleerd = false
         while (bezig) {
+            val processen = ArrayList<Process>()
+            val lezers = ArrayList<Thread>()
             try {
                 if (!Shell.heeftToestemming()) {
                     zetMelding(Shell.status() + ". Open de app.")
                     Thread.sleep(3000); continue
+                }
+                if (!logConfigGecontroleerd) {
+                    logConfigGecontroleerd = true
+                    if (runCatching { HsLogs.zorgVoorLogConfig() }.getOrDefault(false)) {
+                        zetMelding("Logging bijgewerkt: sluit Hearthstone helemaal af en start het opnieuw")
+                        Thread.sleep(4000)
+                    }
                 }
                 val pad = HsLogs.nieuwste("Power.log")
                 if (pad == null) {
                     zetMelding("Geen Power.log. Zet logging aan in de app en herstart Hearthstone.")
                     Thread.sleep(5000); continue
                 }
-                huidigPad = pad
-                // Regels die al in het bestand staan, worden opnieuw ingelezen ('inhalen').
-                // Potjes die tijdens het inhalen eindigen, worden niet gecontroleerd.
-                val inhaalRegels = HsLogs.aantalRegels(pad)
                 spelRegels.clear()
                 gecontroleerd = true
                 val nieuw = SpelStatus(db)
                 laadOpgeslagenDeck(nieuw)
                 synchronized(lock) { spel = nieuw }
-                zetMelding("Leest ${pad.substringAfter("/files/")}")
-                val p = HsLogs.volg(pad)
-                proces = p
-                // Controleer af en toe of Hearthstone een nieuw logbestand is begonnen.
-                val wachter = thread(isDaemon = true) {
+                zetMelding("Inlezen: ${pad.substringAfter("/files/")}")
+
+                val wachtrij = LinkedBlockingQueue<Invoer>()
+                val bestand = HsLogs.volg(pad).also { processen.add(it) }
+                lezers.add(thread(isDaemon = true, name = "lees-bestand") { leesBestand(bestand, wachtrij) })
+                val logcat = runCatching { HsLogs.volgLogcat() }.getOrNull()?.also { processen.add(it) }
+                if (logcat != null) lezers.add(thread(isDaemon = true, name = "lees-logcat") { leesLogcat(logcat, wachtrij) })
+                // Begint Hearthstone een nieuw logbestand (nieuwe sessie), dan opnieuw beginnen.
+                lezers.add(thread(isDaemon = true, name = "nieuw-bestand") {
                     try {
-                        while (bezig && p.isAlive) {
+                        while (bezig && bestand.isAlive) {
                             Thread.sleep(15000)
-                            if (HsLogs.nieuwste("Power.log") != huidigPad) { p.destroy(); break }
+                            if (HsLogs.nieuwste("Power.log") != pad) { wachtrij.put(EINDE_BESTAND); break }
                         }
                     } catch (_: Exception) { }
-                }
-                var index = 0L
-                p.inputStream.bufferedReader().useLines { regels ->
-                    for (regel in regels) {
-                        if (!bezig) break
-                        index++
-                        val live = index > inhaalRegels
-                        val isSpelRegel = regel.contains("GameState.")
-                        if (isSpelRegel && regel.trimEnd().endsWith("CREATE_GAME")) {
-                            if (!gecontroleerd) controleerSpel(nieuw, live)
-                            spelRegels.clear()
-                            gecontroleerd = false
-                        }
-                        if (isSpelRegel) {
-                            spelRegels.add(regel)
-                            if (spelRegels.size > 30000) spelRegels.subList(0, 5000).clear()
-                        }
-                        var nieuwSpel = false
-                        try {
-                            synchronized(lock) {
-                                nieuw.verwerk(regel)
-                                if (nieuw.nieuwSpel) { nieuw.nieuwSpel = false; nieuwSpel = true }
-                            }
-                        } catch (e: Exception) {
-                            meldParserFout(nieuw, e, regel)
-                        }
-                        if (nieuwSpel) herkenDeck(nieuw)
-                        if (!gecontroleerd && !nieuw.bezig && nieuw.turn > 0) controleerSpel(nieuw, live)
-                        vraagVerversing()
+                })
+
+                val kiezer = BronKiezer()
+                bronTekst = ""
+                var live = false
+                while (bezig) {
+                    val invoer = wachtrij.poll(500, TimeUnit.MILLISECONDS)
+                    val nu = System.currentTimeMillis()
+                    val regels: List<String> = when {
+                        invoer == null -> kiezer.tik(nu)
+                        invoer === LIVE -> { kiezer.live(nu); live = true; zetMelding("Wacht op het volgende potje of de volgende zet"); emptyList() }
+                        invoer === EINDE_BESTAND -> if (kiezer.bron == BronKiezer.Bron.LOGCAT) emptyList() else break
+                        invoer === EINDE_LOGCAT -> if (kiezer.bron == BronKiezer.Bron.LOGCAT) break else emptyList()
+                        invoer.vanLogcat -> kiezer.uitLogcat(invoer.tekst, nu)
+                        else -> kiezer.uitBestand(invoer.tekst, nu)
                     }
+                    if (live && bronTekst.isEmpty() && kiezer.bron != BronKiezer.Bron.ONBEKEND) {
+                        if (kiezer.bron == BronKiezer.Bron.BESTAND) {
+                            bronTekst = "Live via logbestand"
+                            logcat?.destroy()
+                        } else {
+                            bronTekst = "Live via logcat (logbestand liep achter)"
+                            bestand.destroy()
+                            // Het lopende potje kan een gat hebben; niet als fout melden.
+                            gecontroleerd = true
+                        }
+                        zetMelding(bronTekst)
+                    }
+                    for (regel in regels) verwerkRegel(nieuw, regel, live)
                 }
-                p.destroy()
-                wachter.interrupt()
             } catch (e: InterruptedException) {
                 return
             } catch (e: Exception) {
                 zetMelding("Fout: ${e.message}")
                 try { Thread.sleep(3000) } catch (_: InterruptedException) { return }
+            } finally {
+                processen.forEach { it.destroy() }
+                lezers.forEach { it.interrupt() }
             }
         }
+    }
+
+    /** Leest de uitvoer van [HsLogs.volg]; houdt rekening met een regel die over de markering heen loopt. */
+    private fun leesBestand(p: Process, wachtrij: LinkedBlockingQueue<Invoer>) {
+        try {
+            var rest = ""
+            p.inputStream.bufferedReader().useLines { regels ->
+                for (r in regels) {
+                    when {
+                        r.endsWith(HsLogs.MARKER_LIVE) -> { rest += r.removeSuffix(HsLogs.MARKER_LIVE); wachtrij.put(LIVE) }
+                        r.endsWith(HsLogs.MARKER_WEG) -> break
+                        else -> { wachtrij.put(Invoer(rest + r, false)); rest = "" }
+                    }
+                }
+            }
+        } catch (_: Exception) {
+        } finally {
+            wachtrij.put(EINDE_BESTAND)
+        }
+    }
+
+    private fun leesLogcat(p: Process, wachtrij: LinkedBlockingQueue<Invoer>) {
+        try {
+            var eerste = true
+            p.inputStream.bufferedReader().useLines { regels ->
+                for (r in regels) {
+                    if (eerste) { eerste = false; continue } // oude regel van 'logcat -T 1'
+                    if (BronKiezer.isSpelRegel(r)) wachtrij.put(Invoer(r, true))
+                }
+            }
+        } catch (_: Exception) {
+        } finally {
+            wachtrij.put(EINDE_LOGCAT)
+        }
+    }
+
+    private fun verwerkRegel(s: SpelStatus, regel: String, live: Boolean) {
+        val isSpelRegel = regel.contains("GameState.")
+        if (isSpelRegel && regel.trimEnd().endsWith("CREATE_GAME")) {
+            if (!gecontroleerd) controleerSpel(s, live)
+            spelRegels.clear()
+            gecontroleerd = false
+        }
+        if (isSpelRegel) {
+            spelRegels.add(regel)
+            if (spelRegels.size > 30000) spelRegels.subList(0, 5000).clear()
+        }
+        var nieuwSpel = false
+        try {
+            synchronized(lock) {
+                s.verwerk(regel)
+                if (s.nieuwSpel) { s.nieuwSpel = false; nieuwSpel = true }
+            }
+        } catch (e: Exception) {
+            meldParserFout(s, e, regel)
+        }
+        if (nieuwSpel) herkenDeck(s)
+        if (!gecontroleerd && !s.bezig && s.turn > 0) controleerSpel(s, live)
+        vraagVerversing()
     }
 
     private fun laadOpgeslagenDeck(s: SpelStatus) {

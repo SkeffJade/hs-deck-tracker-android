@@ -72,6 +72,11 @@ uit als je dat niet wilt.
 - **"Geen Power.log"**: gebruik de knop *Diagnose*. Staat er geen `Logs`-map, dan heeft Hearthstone
   log.config niet opgepakt: herstart het spel helemaal. Blijft het leeg, dan schrijft deze versie van
   Hearthstone geen logs op Android. Dan kan geen enkele tracker werken.
+- **De overlay loopt niet live mee**: tik in de app op *Live-test (30 seconden)*, ga naar Hearthstone
+  en speel een paar kaarten. De uitslag zegt of het logbestand live wordt bijgewerkt, of dat logcat
+  gebruikt wordt. De overlay kiest zelf de snelste bron; onderaan het venster staat welke
+  (*Live via logbestand* of *Live via logcat*). Na een update van de app moet je Hearthstone soms
+  één keer opnieuw starten, omdat de logging-instellingen dan zijn aangepast.
 - **Shizuku werkt niet meer**: na een herstart van je telefoon moet je het opnieuw starten.
 - **Kaart-ID's in plaats van namen**: de kaartdata (HearthstoneJSON) kon niet gedownload worden. Controleer je internet.
 

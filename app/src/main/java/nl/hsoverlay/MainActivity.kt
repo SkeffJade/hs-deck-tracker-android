@@ -74,9 +74,13 @@ class MainActivity : Activity() {
         }
 
         kop("2. Logging aanzetten")
-        uitleg("Schrijft log.config in de map van Hearthstone. Eén keer nodig. Start Hearthstone daarna helemaal opnieuw.")
+        uitleg("Schrijft log.config in de map van Hearthstone. Start Hearthstone daarna helemaal opnieuw. Loopt de overlay niet live mee? Doe dan de live-test.")
         knop("Logging aanzetten") { opAchtergrond { HsLogs.schrijfLogConfig() } }
         knop("Diagnose: logbestanden tonen") { opAchtergrond { HsLogs.diagnose() } }
+        knop("Live-test (30 seconden)") {
+            toast("Ga nu naar Hearthstone en speel een paar kaarten. Na 30 seconden zie je hier de uitslag.")
+            opAchtergrond { HsLogs.liveTest() }
+        }
 
         kop("3. Weergeven over andere apps")
         overlayStatus = uitleg("")

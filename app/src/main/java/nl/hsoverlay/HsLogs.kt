@@ -12,7 +12,7 @@ object HsLogs {
         [Power]
         LogLevel=1
         FilePrinting=true
-        ConsolePrinting=false
+        ConsolePrinting=true
         ScreenPrinting=false
         Verbose=true
         [Decks]
@@ -30,6 +30,17 @@ object HsLogs {
     """.trimIndent() + "\n"
 
     private fun q(s: String) = "'" + s.replace("'", "'\\''") + "'"
+
+    /**
+     * Zorgt dat log.config de juiste inhoud heeft (bijvoorbeeld na een update van de app).
+     * Geeft true als hij is aangepast; Hearthstone moet dan opnieuw gestart worden.
+     */
+    fun zorgVoorLogConfig(): Boolean {
+        val (code, huidig) = Shell.voerUit("cat ${q("$MAP/log.config")} 2>/dev/null")
+        if (code == 0 && huidig.trim() == LOG_CONFIG.trim()) return false
+        if (!schrijfLogConfig().startsWith("log.config geschreven")) return false
+        return true
+    }
 
     /** Schrijft log.config. Hearthstone moet daarna opnieuw gestart worden. */
     fun schrijfLogConfig(): String {
@@ -50,12 +61,85 @@ object HsLogs {
         return uit.lines().firstOrNull { it.startsWith("/") }
     }
 
-    /** Aantal regels dat nu in het bestand staat. */
-    fun aantalRegels(pad: String): Long =
-        Shell.voerUit("wc -l < ${q(pad)}").second.trim().toLongOrNull() ?: 0L
+    const val MARKER_LIVE = "@@HS_LIVE@@"
+    const val MARKER_WEG = "@@HS_WEG@@"
 
-    /** Volgt een logbestand vanaf het begin (tail -F blijft lezen als het bestand groeit). */
-    fun volg(pad: String): Process = Shell.start("tail -n +1 -F ${q(pad)} 2>/dev/null")
+    /**
+     * Volgt een logbestand vanaf het begin. Eerst komt de hele inhoud, dan [MARKER_LIVE],
+     * daarna alles wat erbij komt.
+     *
+     * Bewust geen 'tail -f': dat wacht op inotify-meldingen, en die komen op /sdcard vaak
+     * niet door als een andere app (Hearthstone) het bestand bijschrijft. Daarom kijken we
+     * zelf 4x per seconde of het bestand gegroeid is.
+     */
+    fun volg(pad: String): Process {
+        val script = """
+            f=${q(pad)}; pos=0; eerst=1
+            while :; do
+              size=${'$'}(stat -c %s "${'$'}f" 2>/dev/null) || { printf '%s\n' '$MARKER_WEG'; exit 0; }
+              if [ "${'$'}size" -lt "${'$'}pos" ]; then pos=0; fi
+              if [ "${'$'}size" -gt "${'$'}pos" ]; then
+                tail -c +${'$'}((pos + 1)) "${'$'}f" | head -c ${'$'}((size - pos))
+                pos=${'$'}size
+              fi
+              if [ "${'$'}eerst" = 1 ]; then printf '%s\n' '$MARKER_LIVE'; eerst=0; fi
+              sleep 0.25
+            done
+        """.trimIndent()
+        return Shell.start(script)
+    }
+
+    /**
+     * Volgt logcat vanaf nu (de eerste regel is de laatste oude en moet overgeslagen worden).
+     * Hearthstone schrijft met ConsolePrinting=true dezelfde regels naar logcat, en dat komt
+     * direct door, ook als het bestand achterloopt.
+     */
+    fun volgLogcat(): Process = Shell.start("exec logcat -v raw -T 1 2>/dev/null")
+
+    /**
+     * Test 30 seconden lang of het logbestand en logcat meelopen. Speel intussen een paar kaarten.
+     */
+    fun liveTest(): String {
+        val pad = nieuwste("Power.log") ?: return "Geen Power.log gevonden. Zet eerst logging aan en herstart Hearthstone."
+        val tmp = "/data/local/tmp/hs-overlay-livetest.txt"
+        val script = """
+            f=${q(pad)}
+            stappen=0; groei=0; vorige=${'$'}(stat -c %s "${'$'}f")
+            begin=${'$'}vorige
+            logcat -v raw -T 1 > $tmp 2>/dev/null &
+            lc=${'$'}!
+            while [ ${'$'}stappen -lt 30 ]; do
+              sleep 1
+              nu=${'$'}(stat -c %s "${'$'}f")
+              if [ "${'$'}nu" -gt "${'$'}vorige" ]; then groei=${'$'}((groei + 1)); fi
+              vorige=${'$'}nu
+              stappen=${'$'}((stappen + 1))
+            done
+            kill ${'$'}lc 2>/dev/null
+            echo "bestand=${'$'}((vorige - begin))"
+            echo "groeimomenten=${'$'}groei"
+            echo "logcat=${'$'}(grep -c 'GameState.DebugPrintPower' $tmp)"
+            rm -f $tmp
+        """.trimIndent()
+        val (_, uit) = Shell.voerUit(script)
+        val w = uit.lines().mapNotNull { r -> r.split('=', limit = 2).takeIf { it.size == 2 } }
+            .associate { it[0].trim() to (it[1].trim().toLongOrNull() ?: 0L) }
+        val bytes = w["bestand"] ?: 0
+        val momenten = w["groeimomenten"] ?: 0
+        val logcat = w["logcat"] ?: 0
+        val oordeel = when {
+            bytes == 0L && logcat == 0L ->
+                "Er kwam niets binnen. Speelde je tijdens de test? Zo ja: sluit Hearthstone helemaal af en start het opnieuw (nodig na 'Logging aanzetten')."
+            logcat > 0 && momenten <= 3 ->
+                "Het bestand loopt achter, maar logcat werkt: de overlay gebruikt logcat en loopt live mee."
+            momenten > 3 ->
+                "Het bestand wordt live bijgewerkt; de overlay loopt mee." +
+                    if (logcat == 0L) " (Logcat geeft geen regels; niet nodig.)" else ""
+            else ->
+                "Het bestand werd maar ${momenten}x bijgewerkt en logcat geeft niets. Hearthstone schrijft het log in brokken; de overlay loopt dan achter."
+        }
+        return "$oordeel\n\nBestand: $bytes bytes erbij, ${momenten}x gegroeid in 30 s.\nLogcat: $logcat spelregels.\n\n$pad"
+    }
 
     /** Zoekt in Decks.log het deck waarmee je het laatst een potje zocht. Geeft (naam, code) terug. */
     fun laatsteDeck(): Pair<String, String>? {
