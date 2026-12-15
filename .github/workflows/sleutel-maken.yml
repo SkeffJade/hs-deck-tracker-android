@@ -1,0 +1,58 @@
+name: Ondertekensleutel maken
+
+# Eenmalig: maakt de vaste sleutel waarmee releases ondertekend worden en slaat die
+# op als secrets. De sleutel verlaat GitHub nooit. Nodig: het secret SLEUTEL_TOKEN
+# (fine-grained token voor deze repository met 'Secrets: Read and write').
+on:
+  workflow_dispatch:
+    inputs:
+      overschrijven:
+        description: "Bestaande sleutel vervangen (dan werken updates van geïnstalleerde apps niet meer!)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  sleutel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Sleutel maken en als secrets opslaan
+        env:
+          GH_TOKEN: ${{ secrets.SLEUTEL_TOKEN }}
+          OVERSCHRIJVEN: ${{ inputs.overschrijven }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::Voeg eerst het secret SLEUTEL_TOKEN toe (zie README)."
+            exit 1
+          fi
+          R="$GITHUB_REPOSITORY"
+          if gh secret list -R "$R" | grep -q '^KEYSTORE_BASE64' && [ "$OVERSCHRIJVEN" != "true" ]; then
+            echo "::error::Er is al een sleutel. Kies 'overschrijven' alleen als je zeker weet dat je hem kwijt bent."
+            exit 1
+          fi
+          D="$RUNNER_TEMP/sleutel"
+          mkdir -p "$D"
+          PW=$(openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | head -c 28)
+          echo "::add-mask::$PW"
+          keytool -genkeypair -keystore "$D/release.jks" -storetype PKCS12 \
+            -storepass "$PW" -keypass "$PW" -alias decktracker \
+            -keyalg RSA -keysize 4096 -validity 36500 -dname "CN=Deck-tracker"
+          base64 -w0 "$D/release.jks" | gh secret set KEYSTORE_BASE64 -R "$R"
+          printf '%s' "$PW" | gh secret set KEYSTORE_PASSWORD -R "$R"
+          printf '%s' "$PW" | gh secret set KEY_PASSWORD -R "$R"
+          printf '%s' decktracker | gh secret set KEY_ALIAS -R "$R"
+          rm -rf "$D"
+          echo "::notice::Sleutel opgeslagen. Je kunt het secret SLEUTEL_TOKEN en het token nu verwijderen."
+
+      - name: Eerste release bouwen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run release.yml -R "$GITHUB_REPOSITORY" --ref main

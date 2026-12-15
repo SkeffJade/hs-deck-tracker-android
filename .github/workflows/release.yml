@@ -37,7 +37,7 @@ jobs:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
           if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::error::Het secret KEYSTORE_BASE64 ontbreekt. Zonder vaste sleutel kan de app zichzelf niet bijwerken. Zie README."
+            echo "::error::Het secret KEYSTORE_BASE64 ontbreekt. Draai eenmalig de workflow Ondertekensleutel maken (zie README)."
             exit 1
           fi
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
