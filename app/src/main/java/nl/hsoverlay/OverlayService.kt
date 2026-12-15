@@ -73,6 +73,7 @@ class OverlayService : Service() {
     private var ingeklapt = false
     private val verversingGepland = AtomicBoolean(false)
     private var laatstGetoond = -1L
+    private var getoondSpel: SpelStatus? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -308,8 +309,11 @@ class OverlayService : Service() {
         else -> Color.WHITE
     }
 
-    private fun kopje(t: String) = lijst.addView(tekst(t, 0xFFE8C070.toInt(), 12f, true).apply { setPadding(0, dp(6f), 0, dp(2f)) })
-    private fun regel(t: String, k: Int = Color.WHITE) = lijst.addView(tekst(t, k))
+    /** Eén regel in het venster. Wordt onder de lock gemaakt; de TextView pas daarbuiten. */
+    private data class Regel(val tekst: String, val kleur: Int, val kopje: Boolean)
+
+    private fun MutableList<Regel>.kopje(t: String) = add(Regel(t, 0xFFE8C070.toInt(), true))
+    private fun MutableList<Regel>.regel(t: String, k: Int = Color.WHITE) = add(Regel(t, k, false))
 
     private fun toon() {
         if (!::lijst.isInitialized) return
@@ -322,22 +326,35 @@ class OverlayService : Service() {
         if (ingeklapt) return
         for ((t, k) in tabKnoppen) k.setBackgroundColor(if (t == tab) 0x40C8A040 else Color.TRANSPARENT)
 
+        // Onder de lock alleen de gegevens ophalen; zo hoeft de log-lezer niet op de UI te wachten.
+        val regels = ArrayList<Regel>()
         synchronized(lock) {
             val s = spel
-            if (s != null && s.versie == laatstGetoond) return
+            if (s != null && s === getoondSpel && s.versie == laatstGetoond) return
+            getoondSpel = s
             laatstGetoond = s?.versie ?: -1
-            lijst.removeAllViews()
-            if (s == null) { regel("Wachten op Hearthstone…", 0xFFAAAAAA.toInt()); return }
-            if (s.resultaat.isNotEmpty()) regel(s.resultaat, 0xFF7CFC7C.toInt())
-            when (tab) {
-                Tab.DECK -> toonDeck(s)
-                Tab.TGST -> toonTegenstander(s)
-                Tab.EFFECT -> toonEffecten(s)
+            if (s == null) {
+                regels.regel("Wachten op Hearthstone…", 0xFFAAAAAA.toInt())
+            } else {
+                if (s.resultaat.isNotEmpty()) regels.regel(s.resultaat, 0xFF7CFC7C.toInt())
+                when (tab) {
+                    Tab.DECK -> regels.toonDeck(s)
+                    Tab.TGST -> regels.toonTegenstander(s)
+                    Tab.EFFECT -> regels.toonEffecten(s)
+                }
             }
+        }
+        // Buiten de lock: de views opbouwen.
+        lijst.removeAllViews()
+        for (r in regels) {
+            lijst.addView(
+                if (r.kopje) tekst(r.tekst, r.kleur, 12f, true).apply { setPadding(0, dp(6f), 0, dp(2f)) }
+                else tekst(r.tekst, r.kleur)
+            )
         }
     }
 
-    private fun toonDeck(s: SpelStatus) {
+    private fun MutableList<Regel>.toonDeck(s: SpelStatus) {
         val ik = s.ik
         val inDeck = s.deckGrootte(ik)
         kopje((s.deckNaam.ifEmpty { "Jouw deck" }) + " • $inDeck in deck • beurt ${s.beurt}")
@@ -362,7 +379,7 @@ class OverlayService : Service() {
         }
     }
 
-    private fun toonTegenstander(s: SpelStatus) {
+    private fun MutableList<Regel>.toonTegenstander(s: SpelStatus) {
         val t = s.tegenstander()
         kopje("Tegenstander" + (t?.let { s.namen[it]?.let { n -> " ($n)" } } ?: ""))
         s.statistieken(t).forEach { (k, v) -> regel("$k: $v") }
@@ -378,7 +395,7 @@ class OverlayService : Service() {
         gespeeld.asReversed().forEach { (b, naam) -> regel("B$b  $naam", 0xFFDDDDDD.toInt()) }
     }
 
-    private fun toonEffecten(s: SpelStatus) {
+    private fun MutableList<Regel>.toonEffecten(s: SpelStatus) {
         for ((wie, p) in listOf("Jij" to s.ik, "Tegenstander" to s.tegenstander())) {
             kopje(wie)
             val e = s.effecten(p)
