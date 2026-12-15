@@ -54,7 +54,7 @@ app installeert nieuwe versie (via Shizuku) <── release met ondertekende APK
    - `ANTHROPIC_API_KEY`: een API-sleutel van console.anthropic.com. Of `CLAUDE_CODE_OAUTH_TOKEN`:
      maak die met `claude setup-token` als je met een Claude-abonnement wilt werken.
    - De vaste ondertekensleutel (zonder vaste sleutel weigert Android updates). Die maak je zo:
-     1. Maak een fine-grained token voor alleen deze repository met de recht *Secrets: Read and write*.
+     1. Maak een fine-grained token voor alleen deze repository met het recht *Secrets: Read and write*.
      2. Zet dat token als secret `SLEUTEL_TOKEN`.
      3. Ga naar *Actions → Ondertekensleutel maken → Run workflow*. De sleutel wordt in GitHub gemaakt
         en als secrets opgeslagen; daarna start de eerste release vanzelf.
