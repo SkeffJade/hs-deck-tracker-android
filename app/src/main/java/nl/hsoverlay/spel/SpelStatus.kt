@@ -22,6 +22,8 @@ enum class Herkomst { ONBEKEND, DECK, GEMAAKT }
 
 class Entiteit(val id: Int) {
     var cardId = ""
+    /** Eerste kaart-ID die we zagen. CHANGE_ENTITY (bv. een kaart die in je hand verandert) laat dit staan. */
+    var eersteCardId = ""
     val tags = HashMap<String, String>()
     var herkomst = Herkomst.ONBEKEND
     var beurtInHand = -1
@@ -39,6 +41,9 @@ data class DeckRij(
     val over: Int, val totaal: Int, val extra: Boolean,
 )
 
+/** Iets wat niet klopt in de bijgehouden status; wordt als fout gemeld. */
+data class Probleem(val sleutel: String, val titel: String, val beschrijving: String, val entiteiten: Set<Int>)
+
 data class HandKaart(val naam: String?, val beurt: Int, val gemaakt: String?)
 
 data class Effecten(
@@ -52,8 +57,10 @@ class SpelStatus(private val bron: KaartBron) {
     // ---- deck (van de deckcode) ----
     var deckLijst: Map<String, Int> = emptyMap(); private set
     var deckNaam = ""; private set
+    /** True als het deck uit Decks.log komt (dus zeker het gespeelde deck is). */
+    var deckBetrouwbaar = false; private set
 
-    fun zetDeck(kaartenPerDbf: Map<Int, Int>, naam: String = "") {
+    fun zetDeck(kaartenPerDbf: Map<Int, Int>, naam: String = "", betrouwbaar: Boolean = false) {
         val m = LinkedHashMap<String, Int>()
         for ((dbf, n) in kaartenPerDbf) {
             val id = bron.opDbf(dbf)?.id ?: "dbf:$dbf"
@@ -61,6 +68,7 @@ class SpelStatus(private val bron: KaartBron) {
         }
         deckLijst = m
         deckNaam = naam
+        deckBetrouwbaar = betrouwbaar
         versie++
     }
 
@@ -212,14 +220,26 @@ class SpelStatus(private val bron: KaartBron) {
         R_FULL.find(rest)?.takeIf { it.range.first == 0 }?.let {
             val eid = it.groupValues[1].toIntOrNull() ?: verwijzing(it.groupValues[2]) ?: return
             val e = ent(eid)
-            if (it.groupValues[3].isNotEmpty()) e.cardId = it.groupValues[3]
+            if (it.groupValues[3].isNotEmpty()) {
+                e.cardId = it.groupValues[3]
+                if (e.eersteCardId.isEmpty()) e.eersteCardId = e.cardId
+            }
             if (!opzet) {
                 e.herkomst = Herkomst.GEMAAKT
                 e.gemaaktDoor = blokken.lastOrNull()?.second
             }
             huidige = e; return
         }
-        (R_SHOW.find(rest) ?: R_CHANGE.find(rest))?.takeIf { it.range.first == 0 }?.let {
+        R_SHOW.find(rest)?.takeIf { it.range.first == 0 }?.let {
+            val eid = verwijzing(it.groupValues[1]) ?: run { huidige = null; return }
+            val e = ent(eid)
+            if (it.groupValues[2].isNotEmpty()) {
+                e.cardId = it.groupValues[2]
+                if (e.eersteCardId.isEmpty()) e.eersteCardId = e.cardId
+            }
+            huidige = e; return
+        }
+        R_CHANGE.find(rest)?.takeIf { it.range.first == 0 }?.let {
             val eid = verwijzing(it.groupValues[1]) ?: run { huidige = null; return }
             val e = ent(eid)
             if (it.groupValues[2].isNotEmpty()) e.cardId = it.groupValues[2]
@@ -268,8 +288,10 @@ class SpelStatus(private val bron: KaartBron) {
         val uitDeck = HashMap<String, Int>()
         val extra = HashMap<String, Int>()
         if (mij != null) for (e in entiteiten.values) {
-            if (e.eigenaar != mij || e.type == "ENCHANTMENT" || e.cardId.isEmpty()) continue
-            if (e.herkomst == Herkomst.DECK && e.zone != "DECK") uitDeck.merge(e.cardId, 1, Int::plus)
+            // Tel op de kaart zoals hij uit het deck kwam, niet wat hij daarna is geworden.
+            val id = e.eersteCardId.ifEmpty { e.cardId }
+            if (e.eigenaar != mij || e.type == "ENCHANTMENT" || id.isEmpty()) continue
+            if (e.herkomst == Herkomst.DECK && e.zone != "DECK") uitDeck.merge(id, 1, Int::plus)
             else if (e.herkomst != Herkomst.DECK && e.zone == "DECK") extra.merge(e.cardId, 1, Int::plus)
         }
         val rijen = ArrayList<DeckRij>()
@@ -351,6 +373,48 @@ class SpelStatus(private val bron: KaartBron) {
             if (speler.int("CORPSES") > 0) s["Lijken"] = "${speler.int("CORPSES")}"
         }
         return s
+    }
+
+    /**
+     * Zoekt dingen die niet kunnen kloppen. Bedoeld voor het einde van een potje;
+     * elk probleem wordt als fout gemeld zodat de parser verbeterd kan worden.
+     */
+    fun controleer(): List<Probleem> {
+        val uit = ArrayList<Probleem>()
+        val mij = ik
+        if (mij == null) {
+            if (turn >= 4) uit.add(Probleem(
+                "speler-onbekend", "Eigen speler niet herkend",
+                "Na beurt $beurt is nog niet bepaald welke speler jij bent (stemmen: ${stemmen[1]}/${stemmen[2]}).",
+                emptySet(),
+            ))
+            return uit
+        }
+        if (!deckBetrouwbaar || deckLijst.isEmpty()) return uit
+        val startdeck = entiteiten.values.filter {
+            it.eigenaar == mij && it.herkomst == Herkomst.DECK && it.type != "ENCHANTMENT"
+        }
+        val totaal = deckLijst.values.sum()
+        if (startdeck.size != totaal) uit.add(Probleem(
+            "deckgrootte-${startdeck.size}-$totaal", "Startdeck heeft ${startdeck.size} kaarten, decklijst $totaal",
+            "Het aantal kaarten dat aan het begin in je deck zat komt niet overeen met de deckcode.",
+            emptySet(),
+        ))
+        val gezien = HashMap<String, MutableList<Int>>()
+        for (e in startdeck) {
+            val id = e.eersteCardId
+            if (id.isEmpty()) continue
+            gezien.getOrPut(id) { ArrayList() }.add(e.id)
+        }
+        for ((id, ids) in gezien) {
+            val inLijst = deckLijst[id] ?: 0
+            if (ids.size > inLijst) uit.add(Probleem(
+                "te-vaak-$id", "Kaart vaker uit deck dan in decklijst: ${naam(id)} ($id)",
+                "${ids.size}x gezien vanuit je startdeck, maar ${inLijst}x in de deckcode.",
+                ids.toSet(),
+            ))
+        }
+        return uit
     }
 
     companion object {

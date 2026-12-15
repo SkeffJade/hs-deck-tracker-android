@@ -3,6 +3,10 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// In GitHub Actions gezet: oplopend versienummer en de vaste ondertekensleutel.
+val versieCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 1
+val sleutelBestand = System.getenv("KEYSTORE_FILE")?.let { file(it) }?.takeIf { it.exists() }
+
 android {
     namespace = "nl.hsoverlay"
     compileSdk = 35
@@ -11,15 +15,27 @@ android {
         applicationId = "nl.hsoverlay"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = versieCode
+        versionName = "1.0.$versieCode"
+    }
+
+    signingConfigs {
+        if (sleutelBestand != null) {
+            create("vast") {
+                storeFile = sleutelBestand
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS")
+                keyPassword = System.getenv("KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Ondertekend met de debug-sleutel, zodat de APK direct te installeren is.
-            signingConfig = signingConfigs.getByName("debug")
+            // Releases: vaste sleutel (nodig voor automatische updates).
+            // Lokaal of zonder sleutel: de debug-sleutel, zodat de APK toch te installeren is.
+            signingConfig = signingConfigs.findByName("vast") ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {

@@ -121,6 +121,50 @@ class SpelStatusTest {
         assertEquals(listOf(1 to "Leprakabouter"), s.gespeeldeKaarten(1))
     }
 
+    @Test fun geenProblemenBijKloppendDeck() {
+        val s = SpelStatus(bron)
+        s.zetDeck(mapOf(1 to 2, 2 to 1), betrouwbaar = true)
+        log.forEach(s::verwerk)
+        assertEquals(emptyList<Probleem>(), s.controleer())
+    }
+
+    @Test fun meldtKaartDieNietInDeckStaat() {
+        val s = SpelStatus(bron)
+        s.zetDeck(mapOf(1 to 2, 3 to 1), betrouwbaar = true) // Leprakabouter ontbreekt
+        log.forEach(s::verwerk)
+        val p = s.controleer()
+        assertEquals(listOf("te-vaak-EX1_029"), p.map { it.sleutel })
+        assertEquals(setOf(5), p[0].entiteiten)
+    }
+
+    @Test fun onbetrouwbaarDeckGeeftGeenMeldingen() {
+        val s = SpelStatus(bron)
+        s.zetDeck(mapOf(3 to 3)) // handmatig geplakt, mogelijk ander deck
+        log.forEach(s::verwerk)
+        assertEquals(emptyList<Probleem>(), s.controleer())
+    }
+
+    @Test fun veranderdeKaartTeltAlsOrigineel() {
+        val s = status()
+        s.verwerk(p("CHANGE_ENTITY - Updating Entity=[entityName=Vuurbal id=4 zone=HAND zonePos=1 cardId=CS2_029 player=1] CardID=EX1_289"))
+        val rijen = s.eigenResterend().associate { it.naam to it.over }
+        assertEquals(1, rijen["Vuurbal"])
+        assertEquals(listOf("IJsblok"), s.hand(1).map { it.naam })
+    }
+
+    @Test fun logFragmentIsAnoniemEnBevatEntiteit() {
+        val s = status()
+        val tekst = LogFragment.maak(log, setOf(5), s.namen.values)
+        assertTrue(tekst.contains("id=5"))
+        assertTrue(!tekst.contains("Kees#1234"))
+        assertTrue(!tekst.contains("hi=1 lo=2"))
+        assertTrue(tekst.contains("Speler"))
+        // Het fragment moet zelf weer verwerkt kunnen worden.
+        val opnieuw = SpelStatus(bron)
+        tekst.lines().forEach(opnieuw::verwerk)
+        assertEquals(1, opnieuw.gespeeldeKaarten(1).size)
+    }
+
     @Test fun deckcodeHeenEnTerug() {
         val code = DeckCode.codeer(listOf(7), mapOf(1 to 2, 2 to 1, 3 to 3))
         val geplakt = "### Mijn deck\n# Klasse: Magiër\n#\n$code\n#\n# Om dit deck te gebruiken..."

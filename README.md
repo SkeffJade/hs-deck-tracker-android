@@ -13,8 +13,8 @@ De app leest het logbestand dat Hearthstone zelf schrijft. Er wordt niets in het
 **Android Studio:** open deze map, wacht tot Gradle klaar is, sluit je telefoon aan en druk op ▶ Run.
 Of kies *Build → Build APK(s)* en zet de APK zelf op je telefoon.
 
-**GitHub:** zet deze map in een repository. De workflow in `.github/workflows/build.yml` bouwt bij elke push
-een APK. Je vindt die onder *Actions → laatste run → deck-tracker-apk*.
+**GitHub:** elke wijziging op `main` wordt een release met een ondertekende APK
+(*Releases* rechts op de repositorypagina). Andere branches worden getest en gebouwd door `build.yml`.
 
 ## 2. Instellen op je telefoon (in de app staan dezelfde stappen)
 
@@ -28,6 +28,41 @@ een APK. Je vindt die onder *Actions → laatste run → deck-tracker-apk*.
 
 Sleep het venster aan de titel. Tik op de titel om het in te klappen. Met ✕ of de melding stop je de overlay.
 
+## Automatisch repareren en updaten
+
+```
+app ziet fout ──> issue met label auto-fout ──> Claude: test + reparatie ──> alle tests en build OK?
+                                                                               │ ja
+app installeert nieuwe versie (via Shizuku) <── release met ondertekende APK <─┘
+```
+
+- **Fouten die de app zelf ziet:** crashes, Power.log-regels waarop de parser vastloopt, en
+  tellingen die aan het eind van een potje niet kloppen (bijvoorbeeld een kaart die vaker uit je
+  deck komt dan in je deckcode staat). Elke fout wordt één keer per versie gemeld, en hooguit 5 per dag.
+  Spelersnamen en account-ID's worden uit het log-fragment gehaald.
+- **Reparatie** (`.github/workflows/automatisch-repareren.yml`): Claude schrijft eerst een test die de
+  fout nabootst en repareert dan de code. De workflow draait daarna zelf alle tests en de build. Alleen
+  als die slagen, gaat de wijziging naar `main`. Anders krijgt de issue het label `reparatie-mislukt`.
+  Alleen issues die jij (de eigenaar) maakt, worden opgepakt.
+- **Release** (`.github/workflows/release.yml`): elke wijziging op `main` wordt getest, ondertekend en
+  gepubliceerd als release `v<nummer>`. Falen de tests na een gewone push, dan wordt ook dat als fout gemeld.
+- **Update in de app:** elk half uur, en nooit midden in een potje.
+
+### Eenmalig instellen
+
+1. **Secrets in GitHub** (*Settings → Secrets and variables → Actions*):
+   - `ANTHROPIC_API_KEY`: een API-sleutel van console.anthropic.com. Of `CLAUDE_CODE_OAUTH_TOKEN`:
+     maak die met `claude setup-token` als je met een Claude-abonnement wilt werken.
+   - `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`: de vaste ondertekensleutel.
+     Zonder vaste sleutel weigert Android updates.
+2. **In de app** (stap 6): maak een *fine-grained token* voor alleen deze repository, met de rechten
+   *Contents: Read-only* en *Issues: Read and write*, en plak die in de app.
+3. **Eén keer opnieuw installeren:** een APK van vóór de vaste sleutel moet je eerst verwijderen.
+   Installeer daarna de nieuwste release. Vanaf dan gaat het vanzelf.
+
+Elke reparatie kost API-tegoed (één Claude-sessie per fout). Zet *Fouten automatisch melden* in de app
+uit als je dat niet wilt.
+
 ## Problemen
 
 - **"Geen Power.log"**: gebruik de knop *Diagnose*. Staat er geen `Logs`-map, dan heeft Hearthstone
@@ -38,7 +73,9 @@ Sleep het venster aan de titel. Tik op de titel om het in te klappen. Met ✕ of
 
 ## Code
 
-- `spel/SpelStatus.kt`: verwerkt Power.log (puur Kotlin, met unit tests in `app/src/test`)
+- `spel/SpelStatus.kt`: verwerkt Power.log en controleert de status (puur Kotlin, met unit tests in `app/src/test`)
+- `spel/LogFragment.kt`: geanonimiseerd log-fragment voor foutmeldingen
+- `FoutMelder.kt` / `GitHub.kt` / `Updater.kt` / `App.kt`: fouten melden en zelf bijwerken
 - `spel/DeckCode.kt`: deckcodes decoderen
 - `HsLogs.kt` / `Shell.kt`: logbestanden lezen via Shizuku
 - `KaartDB.kt`: kaartnamen en -kosten

@@ -50,6 +50,10 @@ object HsLogs {
         return uit.lines().firstOrNull { it.startsWith("/") }
     }
 
+    /** Aantal regels dat nu in het bestand staat. */
+    fun aantalRegels(pad: String): Long =
+        Shell.voerUit("wc -l < ${q(pad)}").second.trim().toLongOrNull() ?: 0L
+
     /** Volgt een logbestand vanaf het begin (tail -F blijft lezen als het bestand groeit). */
     fun volg(pad: String): Process = Shell.start("tail -n +1 -F ${q(pad)} 2>/dev/null")
 

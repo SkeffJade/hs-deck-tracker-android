@@ -1,0 +1,196 @@
+name: Automatisch repareren
+
+# Start bij een issue met het label 'auto-fout' (de app maakt die zelf aan).
+# Claude zoekt de oorzaak, schrijft een test, repareert de code en draait de tests.
+# Slagen alle tests en de build, dan gaat de reparatie naar main en volgt een release.
+on:
+  issues:
+    types: [opened, labeled]
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Nummer van de issue met de fout
+        required: true
+
+permissions:
+  contents: write
+  issues: write
+  actions: write
+
+concurrency:
+  group: auto-fix-${{ github.event.issue.number || inputs.issue }}
+  cancel-in-progress: false
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  ISSUE: ${{ github.event.issue.number || inputs.issue }}
+  RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+jobs:
+  controle:
+    # Alleen issues van de eigenaar van de repository (de app gebruikt jouw token).
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.issue.user.login == github.repository_owner &&
+       contains(github.event.issue.labels.*.name, 'auto-fout'))
+    runs-on: ubuntu-latest
+    outputs:
+      doorgaan: ${{ steps.start.outputs.doorgaan }}
+    steps:
+      - name: Labels aanmaken (eenmalig)
+        run: |
+          gh label create auto-fout --color d73a4a --description "Automatisch gemelde fout" --force -R "$GITHUB_REPOSITORY"
+          gh label create in-behandeling --color fbca04 --description "Claude werkt hieraan" --force -R "$GITHUB_REPOSITORY"
+          gh label create reparatie-mislukt --color b60205 --description "Automatische reparatie mislukt" --force -R "$GITHUB_REPOSITORY"
+          gh label create geen-codefout --color cfd3d7 --description "Geen fout in de code gevonden" --force -R "$GITHUB_REPOSITORY"
+
+      - name: Al in behandeling?
+        id: start
+        run: |
+          staat=$(gh issue view "$ISSUE" -R "$GITHUB_REPOSITORY" --json state,labels --jq '.state + " " + ([.labels[].name] | join(","))')
+          echo "Issue #$ISSUE: $staat"
+          doorgaan=ja
+          case "$staat" in CLOSED*) doorgaan=nee ;; esac
+          echo "$staat" | grep -q 'auto-fout' || doorgaan=nee
+          echo "$staat" | grep -qE 'in-behandeling|reparatie-mislukt|geen-codefout' && doorgaan=nee
+          if [ "$doorgaan" = ja ]; then
+            gh issue edit "$ISSUE" -R "$GITHUB_REPOSITORY" --add-label in-behandeling
+          fi
+          echo "doorgaan=$doorgaan" >> "$GITHUB_OUTPUT"
+
+  repareer:
+    needs: controle
+    if: needs.controle.outputs.doorgaan == 'ja'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      samengevoegd: ${{ steps.samenvoegen.outputs.samengevoegd }}
+    steps:
+      - name: Claude-sleutel aanwezig?
+        env:
+          K1: ${{ secrets.ANTHROPIC_API_KEY }}
+          K2: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          if [ -z "$K1" ] && [ -z "$K2" ]; then
+            echo "::error::Voeg het secret ANTHROPIC_API_KEY of CLAUDE_CODE_OAUTH_TOKEN toe."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Foutmelding ophalen en Gradle opwarmen
+        run: |
+          mkdir -p .fout
+          gh issue view "$ISSUE" -R "$GITHUB_REPOSITORY" --comments > .fout/issue.md
+          ./gradlew testDebugUnitTest -q || true
+
+      - name: Claude repareert
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          prompt: |
+            Je bent de automatische reparateur van deze Android-app in Kotlin: een deck-tracker-overlay voor Hearthstone.
+            De app heeft zelf een fout gemeld. Lees eerst .fout/issue.md: titel, beschrijving, stacktrace,
+            een geanonimiseerd fragment uit Hearthstone's Power.log en de deckcode.
+
+            Werkwijze:
+            1. Zoek de oorzaak. De spellogica staat in app/src/main/java/nl/hsoverlay/spel/
+               (SpelStatus.kt verwerkt Power.log). Het log-fragment is echte invoer van het spel.
+            2. Voeg in app/src/test/java/nl/hsoverlay/spel/ een unit test toe die de fout nabootst,
+               bij voorkeur met (een deel van) het log-fragment. Draai ./gradlew testDebugUnitTest
+               en controleer dat de nieuwe test faalt. Zit de fout in Android-code die je niet met een
+               unit test kunt testen, sla deze stap dan over.
+            3. Repareer de oorzaak in app/src/main/. Houd de wijziging klein en verander geen gedrag
+               dat er niets mee te maken heeft.
+            4. Draai ./gradlew testDebugUnitTest assembleDebug tot alles slaagt.
+
+            Regels:
+            - Wijzig alleen bestanden onder app/. Commit en push niet zelf; de workflow doet dat
+              nadat hij zelf alle tests en de build heeft gedraaid.
+            - Is het geen fout in de code (bijvoorbeeld een verkeerd ingesteld deck, een probleem van
+              Hearthstone zelf, of te weinig informatie om de oorzaak te vinden)? Wijzig dan niets.
+            - Schrijf tot slot in .fout/uitleg.md een korte uitleg in het Nederlands voor de eigenaar:
+              de oorzaak, wat je hebt veranderd en welke test dat aantoont; of waarom je niets hebt veranderd.
+          claude_args: |
+            --model claude-opus-5-5
+            --max-turns 80
+            --permission-mode default
+            --allowedTools "Read,Edit,Write,Glob,Grep,Bash(./gradlew:*)"
+
+      - name: Wijzigingen controleren
+        id: controle
+        run: |
+          buiten=$(git diff --name-only HEAD | grep -v '^app/' || true)
+          if [ -n "$buiten" ]; then
+            echo "::error::Er zijn bestanden buiten app/ gewijzigd: $buiten"
+            exit 1
+          fi
+          git add -A -- app/
+          if git diff --cached --quiet; then
+            echo "gewijzigd=nee" >> "$GITHUB_OUTPUT"
+          else
+            git diff --cached --stat
+            echo "gewijzigd=ja" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Alle tests en de build
+        if: steps.controle.outputs.gewijzigd == 'ja'
+        run: ./gradlew testDebugUnitTest assembleRelease
+
+      - name: Naar main
+        id: samenvoegen
+        if: steps.controle.outputs.gewijzigd == 'ja'
+        run: |
+          titel=$(gh issue view "$ISSUE" -R "$GITHUB_REPOSITORY" --json title --jq .title)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Automatische reparatie: ${titel#\[auto\] }" -m "Fixes #$ISSUE" -m "Tests en build geslaagd: $RUN_URL"
+          git fetch origin main
+          git rebase origin/main
+          git push origin HEAD:main
+          echo "samengevoegd=ja" >> "$GITHUB_OUTPUT"
+          {
+            echo "Gerepareerd in $(git rev-parse --short HEAD). Alle tests en de build zijn geslaagd."
+            echo "Er wordt nu een nieuwe versie gebouwd; de app installeert die vanzelf tussen twee potjes door."
+            echo
+            cat .fout/uitleg.md 2>/dev/null || true
+          } > reactie.md
+          gh issue comment "$ISSUE" -R "$GITHUB_REPOSITORY" --body-file reactie.md
+          gh issue edit "$ISSUE" -R "$GITHUB_REPOSITORY" --remove-label in-behandeling
+          gh issue close "$ISSUE" -R "$GITHUB_REPOSITORY" --reason completed
+
+      - name: Niets gewijzigd
+        if: steps.controle.outputs.gewijzigd == 'nee'
+        run: |
+          {
+            echo "Claude heeft geen wijziging gemaakt."
+            echo
+            cat .fout/uitleg.md 2>/dev/null || echo "(geen uitleg)"
+          } > reactie.md
+          gh issue comment "$ISSUE" -R "$GITHUB_REPOSITORY" --body-file reactie.md
+          gh issue edit "$ISSUE" -R "$GITHUB_REPOSITORY" --remove-label in-behandeling --add-label geen-codefout
+
+      - name: Mislukt
+        if: failure()
+        run: |
+          gh issue comment "$ISSUE" -R "$GITHUB_REPOSITORY" --body "De automatische reparatie is mislukt (Claude kon niet starten, of de tests of build faalden). Er is niets veranderd. Details: $RUN_URL
+
+          Opnieuw proberen: haal het label reparatie-mislukt weg en zet auto-fout opnieuw op deze issue."
+          gh issue edit "$ISSUE" -R "$GITHUB_REPOSITORY" --remove-label in-behandeling --add-label reparatie-mislukt
+
+  release:
+    needs: repareer
+    if: needs.repareer.outputs.samengevoegd == 'ja'
+    uses: ./.github/workflows/release.yml
+    secrets: inherit

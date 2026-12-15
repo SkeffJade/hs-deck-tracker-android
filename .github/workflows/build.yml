@@ -1,8 +1,14 @@
-name: APK bouwen
+name: Testen en bouwen
 
+# Voor andere branches en pull requests. Op main draait 'Release'.
 on:
   push:
+    branches-ignore: [main]
+  pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:

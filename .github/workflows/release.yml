@@ -1,0 +1,96 @@
+name: Release
+
+# Elke wijziging op main: testen, ondertekende APK bouwen en als release publiceren.
+# De app zoekt naar nieuwe releases en installeert ze zelf.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: write
+  issues: write
+  actions: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Versienummer en ondertekensleutel
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::Het secret KEYSTORE_BASE64 ontbreekt. Zonder vaste sleutel kan de app zichzelf niet bijwerken. Zie README."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          # Aantal commits op main: loopt altijd op, dus bruikbaar als versionCode.
+          echo "VERSION_CODE=$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
+
+      - name: Tests en ondertekende APK
+        id: bouw
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew testDebugUnitTest assembleRelease 2>&1 | tee bouw.log
+
+      - name: Release publiceren
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$VERSION_CODE"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag bestaat al"
+            exit 0
+          fi
+          apk="deck-tracker-$VERSION_CODE.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$apk"
+          gh release create "$tag" "$apk" \
+            --target "$(git rev-parse HEAD)" \
+            --title "Versie 1.0.$VERSION_CODE" \
+            --notes "$(git log -1 --pretty=%B)"
+
+      # Faalt de build na een gewone push, dan wordt dat ook automatisch gerepareerd.
+      - name: Falende tests laten repareren
+        if: failure() && steps.bouw.outcome == 'failure' && github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh label create auto-fout --color d73a4a --description "Automatisch gemelde fout" --force
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          {
+            echo "De tests of de build op main faalden na commit $GITHUB_SHA."
+            echo
+            echo "Run: $run_url"
+            echo
+            echo "### Uitvoer (laatste regels)"
+            echo '```'
+            tail -n 120 bouw.log
+            echo '```'
+          } > melding.md
+          bestaand=$(gh issue list --label auto-fout --state open --search "Tests falen op main in:title" --json number --jq '.[0].number')
+          if [ -n "$bestaand" ]; then
+            gh issue comment "$bestaand" --body-file melding.md
+            exit 0
+          fi
+          url=$(gh issue create --title "[auto] Tests falen op main" --body-file melding.md --label auto-fout)
+          gh workflow run automatisch-repareren.yml -f issue="${url##*/}"

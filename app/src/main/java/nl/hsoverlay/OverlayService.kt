@@ -26,6 +26,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import nl.hsoverlay.spel.DeckCode
+import nl.hsoverlay.spel.LogFragment
 import nl.hsoverlay.spel.SpelStatus
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
@@ -87,6 +88,7 @@ class OverlayService : Service() {
         startVoorgrond()
         maakVenster()
         thread(name = "hs-log-lezer", isDaemon = true) { leesLus() }
+        thread(name = "updates", isDaemon = true) { updateLus() }
     }
 
     override fun onDestroy() {
@@ -141,6 +143,11 @@ class OverlayService : Service() {
                     Thread.sleep(5000); continue
                 }
                 huidigPad = pad
+                // Regels die al in het bestand staan, worden opnieuw ingelezen ('inhalen').
+                // Potjes die tijdens het inhalen eindigen, worden niet gecontroleerd.
+                val inhaalRegels = HsLogs.aantalRegels(pad)
+                spelRegels.clear()
+                gecontroleerd = true
                 val nieuw = SpelStatus(db)
                 laadOpgeslagenDeck(nieuw)
                 synchronized(lock) { spel = nieuw }
@@ -156,15 +163,33 @@ class OverlayService : Service() {
                         }
                     } catch (_: Exception) { }
                 }
+                var index = 0L
                 p.inputStream.bufferedReader().useLines { regels ->
                     for (regel in regels) {
                         if (!bezig) break
+                        index++
+                        val live = index > inhaalRegels
+                        val isSpelRegel = regel.contains("GameState.")
+                        if (isSpelRegel && regel.trimEnd().endsWith("CREATE_GAME")) {
+                            if (!gecontroleerd) controleerSpel(nieuw, live)
+                            spelRegels.clear()
+                            gecontroleerd = false
+                        }
+                        if (isSpelRegel) {
+                            spelRegels.add(regel)
+                            if (spelRegels.size > 30000) spelRegels.subList(0, 5000).clear()
+                        }
                         var nieuwSpel = false
-                        synchronized(lock) {
-                            nieuw.verwerk(regel)
-                            if (nieuw.nieuwSpel) { nieuw.nieuwSpel = false; nieuwSpel = true }
+                        try {
+                            synchronized(lock) {
+                                nieuw.verwerk(regel)
+                                if (nieuw.nieuwSpel) { nieuw.nieuwSpel = false; nieuwSpel = true }
+                            }
+                        } catch (e: Exception) {
+                            meldParserFout(nieuw, e, regel)
                         }
                         if (nieuwSpel) herkenDeck(nieuw)
+                        if (!gecontroleerd && !nieuw.bezig && nieuw.turn > 0) controleerSpel(nieuw, live)
                         vraagVerversing()
                     }
                 }
@@ -182,6 +207,7 @@ class OverlayService : Service() {
     private fun laadOpgeslagenDeck(s: SpelStatus) {
         val code = Instellingen.deckCode(this) ?: return
         runCatching { s.zetDeck(DeckCode.decodeer(code).kaarten, Instellingen.deckNaam(this)) }
+            .onSuccess { huidigeDeckCode = code }
     }
 
     /** Bij een nieuw potje: deck uit Decks.log halen (als dat aan staat). */
@@ -189,7 +215,75 @@ class OverlayService : Service() {
         if (!Instellingen.autoDeck(this)) return
         val gevonden = runCatching { HsLogs.laatsteDeck() }.getOrNull() ?: return
         val deck = runCatching { DeckCode.decodeer(gevonden.second) }.getOrNull() ?: return
-        synchronized(lock) { s.zetDeck(deck.kaarten, gevonden.first) }
+        synchronized(lock) { s.zetDeck(deck.kaarten, gevonden.first, betrouwbaar = true) }
+        huidigeDeckCode = gevonden.second
+    }
+
+    // ------------------------------------------------------------------ fouten
+    /** Alleen gebruikt op de lezer-thread. */
+    private val spelRegels = ArrayList<String>()
+    private var gecontroleerd = true
+    @Volatile private var huidigeDeckCode: String? = null
+
+    /** Einde van een potje: klopt alles wat we hebben bijgehouden? */
+    private fun controleerSpel(s: SpelStatus, live: Boolean) {
+        gecontroleerd = true
+        if (!live) return
+        val (problemen, namen) = synchronized(lock) {
+            runCatching { s.controleer() }.getOrElse { e -> meldParserFout(s, e, "(controle)"); emptyList() } to s.namen.values.toList()
+        }
+        for (p in problemen) {
+            FoutMelder.meld(this, FoutMelder.Fout(
+                FoutMelder.Soort.INCONSISTENTIE, p.sleutel, p.titel,
+                p.beschrijving + "\n\nDeck: ${s.deckNaam.ifEmpty { "(geen naam)" }}, uit Decks.log: ${s.deckBetrouwbaar}",
+                logFragment = LogFragment.maak(spelRegels, p.entiteiten, namen),
+                deckCode = huidigeDeckCode,
+            ))
+        }
+    }
+
+    private fun meldParserFout(s: SpelStatus, e: Throwable, regel: String) {
+        val namen = synchronized(lock) { s.namen.values.toList() }
+        FoutMelder.meld(this, FoutMelder.Fout(
+            FoutMelder.Soort.PARSER, FoutMelder.sleutelVan(e),
+            "Parserfout: ${e.javaClass.simpleName}" + (e.message?.let { ": ${it.take(60)}" } ?: ""),
+            "Exception bij het verwerken van deze regel:\n\n```\n${LogFragment.anonimiseer(regel, namen)}\n```",
+            stacktrace = FoutMelder.stack(e),
+            logFragment = LogFragment.maak(spelRegels, emptySet(), namen),
+            deckCode = huidigeDeckCode,
+        ))
+    }
+
+    // ------------------------------------------------------------------ updates
+    /** Zoekt elk half uur naar een nieuwe versie en installeert die tussen potjes door. */
+    private fun updateLus() {
+        try {
+            Thread.sleep(5_000)
+            Updater.resultaatVorigeUpdate(this)?.let { zetMelding(it) }
+            Thread.sleep(15_000)
+            var wacht: GitHub.Release? = null
+            var geprobeerd = -1L
+            while (actief) {
+                if (Instellingen.autoUpdate(this) && Shell.heeftToestemming()) {
+                    if (wacht == null) wacht = runCatching { Updater.zoekUpdate(this) }.getOrNull()
+                    val r = wacht
+                    if (r != null && r.versieCode != geprobeerd) {
+                        val inSpel = synchronized(lock) { spel?.bezig == true }
+                        if (inSpel) {
+                            zetMelding("Nieuwe versie ${r.tag} klaar; installeren na dit potje")
+                        } else {
+                            geprobeerd = r.versieCode
+                            zetMelding("Nieuwe versie ${r.tag} installeren…")
+                            runCatching { Updater.installeer(this, r, overlayHerstarten = true) }
+                                .onFailure { zetMelding("Update mislukt: ${it.message}") }
+                            wacht = null
+                        }
+                    }
+                }
+                Thread.sleep(if (wacht != null) 60_000L else 30 * 60_000L)
+            }
+        } catch (_: InterruptedException) {
+        }
     }
 
     private fun zetMelding(tekst: String) {

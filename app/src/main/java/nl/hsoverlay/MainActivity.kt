@@ -33,6 +33,9 @@ class MainActivity : Activity() {
     private lateinit var deckStatus: TextView
     private lateinit var deckInvoer: EditText
     private lateinit var startKnop: Button
+    private lateinit var versieTekst: TextView
+    private lateinit var meldingTekst: TextView
+    private lateinit var tokenInvoer: EditText
 
     private val binderListener = Shizuku.OnBinderReceivedListener { runOnUiThread { ververs() } }
     private val toestemmingListener = Shizuku.OnRequestPermissionResultListener { _, _ -> runOnUiThread { ververs() } }
@@ -113,6 +116,39 @@ class MainActivity : Activity() {
         }
         uitleg("Tip: sleep het venster aan de titel. Tik op de titel om het in te klappen.")
 
+        kop("6. Automatisch updaten en fouten melden")
+        versieTekst = uitleg("")
+        uitleg("Ziet de app een fout, dan meldt hij die op GitHub. Daar repareert Claude de code, test hem en bouwt een nieuwe versie. De app installeert die vanzelf tussen twee potjes door.")
+        kolom.addView(CheckBox(this).apply {
+            text = "Automatisch updaten"
+            isChecked = Instellingen.autoUpdate(this@MainActivity)
+            setOnCheckedChangeListener { _, aan -> Instellingen.zetAutoUpdate(this@MainActivity, aan) }
+        })
+        kolom.addView(CheckBox(this).apply {
+            text = "Fouten automatisch melden"
+            isChecked = Instellingen.foutenMelden(this@MainActivity)
+            setOnCheckedChangeListener { _, aan -> Instellingen.zetFoutenMelden(this@MainActivity, aan) }
+        })
+        uitleg("GitHub-token: nodig omdat je repository privé is. Maak een 'fine-grained token' voor alleen ${GitHub.REPO}, met de rechten Contents: Read-only en Issues: Read and write.")
+        tokenInvoer = EditText(this).apply {
+            hint = if (Instellingen.githubToken(this@MainActivity) != null) "Token is opgeslagen" else "github_pat_…"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        kolom.addView(tokenInvoer)
+        knop("Token maken op GitHub") { open("https://github.com/settings/personal-access-tokens/new") }
+        knop("Token opslaan en testen") {
+            val t = tokenInvoer.text.toString().trim()
+            if (t.isNotEmpty()) Instellingen.zetGithubToken(this, t)
+            tokenInvoer.setText("")
+            tokenInvoer.hint = "Token is opgeslagen"
+            opAchtergrond(shizukuNodig = false) {
+                val r = GitHub.nieuwsteRelease(GitHub.token(this))
+                "Verbinding met GitHub werkt." + (r?.let { " Nieuwste versie: ${it.tag}." } ?: " Er is nog geen release.")
+            }
+        }
+        knop("Nu zoeken naar een update") { zoekUpdateNu() }
+        meldingTekst = uitleg("")
+
         Shizuku.addBinderReceivedListenerSticky(binderListener)
         Shizuku.addRequestPermissionResultListener(toestemmingListener)
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -125,6 +161,10 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         ververs()
+        thread {
+            val bericht = runCatching { Updater.resultaatVorigeUpdate(this) }.getOrNull()
+            if (bericht != null) runOnUiThread { toast(bericht); ververs() }
+        }
     }
 
     override fun onDestroy() {
@@ -142,6 +182,28 @@ class MainActivity : Activity() {
         deckStatus.text = if (code == null) "Nog geen deck opgeslagen" else
             "Opgeslagen: ${Instellingen.deckNaam(this).ifEmpty { "deck" }} (${runCatching { DeckCode.decodeer(code).kaarten.values.sum() }.getOrDefault(0)} kaarten)"
         startKnop.text = if (OverlayService.actief) "Overlay stoppen" else "Overlay starten"
+        versieTekst.text = "Geïnstalleerde versie: ${Updater.versieNaam(this)} (${Updater.versieCode(this)})"
+        meldingTekst.text = Instellingen.laatsteMelding(this).let { if (it.isEmpty()) "" else "Laatste foutmelding: $it" }
+    }
+
+    private fun zoekUpdateNu() {
+        thread {
+            val r = runCatching { Updater.zoekUpdate(this) }
+            runOnUiThread {
+                r.onFailure { toast("Zoeken mislukt: ${it.message}") }
+                r.onSuccess { release ->
+                    if (release == null) { toast("Je hebt de nieuwste versie"); return@onSuccess }
+                    if (!Shell.heeftToestemming()) { toast("Versie ${release.tag} gevonden, maar Shizuku is nodig om te installeren"); return@onSuccess }
+                    AlertDialog.Builder(this)
+                        .setMessage("Versie ${release.tag} is beschikbaar. Nu installeren? De app wordt even afgesloten.")
+                        .setPositiveButton("Installeren") { _, _ ->
+                            opAchtergrond { Updater.installeer(this, release, OverlayService.actief) }
+                        }
+                        .setNegativeButton("Later", null)
+                        .show()
+                }
+            }
+        }
     }
 
     private fun slaDeckOp() {
@@ -164,8 +226,8 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun opAchtergrond(werk: () -> String) {
-        if (!Shell.heeftToestemming()) { toast("Shizuku is nog niet klaar (stap 1)"); return }
+    private fun opAchtergrond(shizukuNodig: Boolean = true, werk: () -> String) {
+        if (shizukuNodig && !Shell.heeftToestemming()) { toast("Shizuku is nog niet klaar (stap 1)"); return }
         thread {
             val uit = runCatching(werk).getOrElse { "Fout: ${it.message}" }
             runOnUiThread {
