@@ -1,13 +1,7 @@
 package nl.hsoverlay.spel
 
-/**
- * Leest regels uit Hearthstone's Power.log en houdt de spelstatus bij.
- * Alleen regels van "GameState.DebugPrintPower()" worden gebruikt: PowerTaskList
- * herhaalt dezelfde gebeurtenissen en dan zou alles dubbel geteld worden.
- *
- * Deze klasse gebruikt geen Android-code, zodat hij op de pc getest kan worden.
- * Niet thread-safe: de aanroeper zorgt voor een lock.
- */
+import java.util.EnumMap
+
 data class KaartInfo(
     val id: String, val dbf: Int, val naam: String,
     val kosten: Int, val type: String, val zeldzaamheid: String,
@@ -19,20 +13,6 @@ interface KaartBron {
 }
 
 enum class Herkomst { ONBEKEND, DECK, GEMAAKT }
-
-class Entiteit(val id: Int) {
-    var cardId = ""
-    val tags = HashMap<String, String>()
-    var herkomst = Herkomst.ONBEKEND
-    var beurtInHand = -1
-    var gemaaktDoor: Int? = null
-
-    fun tag(n: String) = tags[n] ?: ""
-    fun int(n: String) = tags[n]?.toIntOrNull() ?: 0
-    val zone get() = tag("ZONE")
-    val eigenaar get() = int("CONTROLLER")
-    val type get() = tag("CARDTYPE")
-}
 
 data class DeckRij(
     val cardId: String, val naam: String, val kosten: Int, val zeldzaamheid: String,
@@ -47,9 +27,102 @@ data class Effecten(
     val betoveringen: List<Pair<String, Int>>,
 )
 
+/**
+ * Leest regels uit Hearthstone's Power.log en houdt de spelstatus bij.
+ * Alleen regels van "GameState.DebugPrintPower()" worden gebruikt: PowerTaskList
+ * herhaalt dezelfde gebeurtenissen en dan zou alles dubbel geteld worden.
+ *
+ * Deze klasse gebruikt geen Android-code, zodat hij op de pc getest kan worden.
+ *
+ * Opbouw:
+ *  1. Datamodel (privé): [Zone], [KaartType], [GetalTag], [Teller] en [Entiteit].
+ *     Logtekst wordt één keer omgezet naar enums en getallen ("parse at the boundary").
+ *  2. Toestand en mutaties: alleen de functies in het blok "mutaties" passen entiteiten,
+ *     de index en tellers aan. Elke zichtbare wijziging loopt via [wijzig].
+ *  3. De logparser: [verwerk] kiest op het begin van de regel direct de juiste handler.
+ *  4. Afgeleide gegevens voor de overlay (hand, effecten, statistieken, ...).
+ *
+ * Contract:
+ *  - Niet thread-safe: de aanroeper houdt een lock vast voor [verwerk], [zetDeck] én alle queries.
+ *  - [versie] stijgt precies wanneer iets dat via de publieke functies en velden zichtbaar is,
+ *    veranderd kan zijn. Blijft [versie] gelijk, dan geven alle queries hetzelfde resultaat.
+ *  - Volgorde is vast: hand op ZONE_POSITION (dan entiteit-id), geheimen en betoveringen op
+ *    entiteit-id, en bij meerdere wapens telt het wapen met het hoogste entiteit-id.
+ */
 class SpelStatus(private val bron: KaartBron) {
 
-    // ---- deck (van de deckcode) ----
+    // ================================================================ datamodel
+
+    /** De zones die de tracker gebruikt. Alle andere (SETASIDE, REMOVEDFROMGAME, ...) zijn OVERIG. */
+    private enum class Zone {
+        DECK, HAND, PLAY, SECRET, GRAVEYARD, OVERIG;
+
+        companion object {
+            fun van(waarde: String): Zone = when (waarde) {
+                "DECK" -> Zone.DECK
+                "HAND" -> Zone.HAND
+                "PLAY" -> Zone.PLAY
+                "SECRET" -> Zone.SECRET
+                "GRAVEYARD" -> Zone.GRAVEYARD
+                else -> Zone.OVERIG
+            }
+        }
+    }
+
+    private enum class KaartType {
+        MINION, SPELL, WEAPON, HERO, HERO_POWER, ENCHANTMENT, ONBEKEND;
+
+        companion object {
+            fun van(waarde: String): KaartType = when (waarde) {
+                "MINION" -> KaartType.MINION
+                "SPELL" -> KaartType.SPELL
+                "WEAPON" -> KaartType.WEAPON
+                "HERO" -> KaartType.HERO
+                "HERO_POWER" -> KaartType.HERO_POWER
+                "ENCHANTMENT" -> KaartType.ENCHANTMENT
+                else -> KaartType.ONBEKEND
+            }
+        }
+    }
+
+    /**
+     * Tags met een getal als waarde die de tracker leest. Een ongeldig getal telt als 0.
+     * ZONE, CARDTYPE, TURN, PLAYSTATE en STATE hebben een eigen behandeling in [zetTag];
+     * alle andere tags worden genegeerd.
+     */
+    private enum class GetalTag {
+        CONTROLLER, HERO_ENTITY, ZONE_POSITION,
+        HEALTH, DAMAGE, ARMOR, ATK, DURABILITY,
+        RESOURCES, RESOURCES_USED, FATIGUE, CORPSES,
+        ATTACHED, QUEST_PROGRESS, QUEST_PROGRESS_TOTAL;
+
+        companion object {
+            private val opNaam: Map<String, GetalTag> = GetalTag.entries.associateBy { it.name }
+            fun van(naam: String): GetalTag? = opNaam[naam]
+        }
+    }
+
+    private enum class Teller { GETROKKEN, SPREUKEN, MINIONS_DOOD, IN_DECK_GESCHUD }
+
+    /**
+     * Eén kaart, held, speler of het spel zelf. Privé: alleen de mutaties hieronder passen
+     * de velden aan, zodat de index altijd klopt.
+     */
+    private class Entiteit(val id: Int) {
+        var cardId = ""
+        /** null = nog nooit een ZONE gezien; [Zone.OVERIG] = een zone die we niet gebruiken. */
+        var zone: Zone? = null
+        var type = KaartType.ONBEKEND
+        val getallen = IntArray(GetalTag.entries.size)
+        var herkomst = Herkomst.ONBEKEND
+        var beurtInHand = -1
+        var gemaaktDoor: Int? = null
+
+        fun getal(t: GetalTag) = getallen[t.ordinal]
+        val eigenaar get() = getal(GetalTag.CONTROLLER)
+    }
+
+    // ================================================================ deck (van de deckcode)
     var deckLijst: Map<String, Int> = emptyMap(); private set
     var deckNaam = ""; private set
 
@@ -61,13 +134,17 @@ class SpelStatus(private val bron: KaartBron) {
         }
         deckLijst = m
         deckNaam = naam
-        versie++
+        wijzig()
     }
 
-    // ---- spelstatus ----
-    val entiteiten = HashMap<Int, Entiteit>()
-    val spelers = HashMap<Int, Int>() // PlayerID -> entity id
-    val namen = HashMap<Int, String>()
+    // ================================================================ toestand
+    private val entiteiten = HashMap<Int, Entiteit>()
+    /** eigenaar (CONTROLLER) -> zone -> entiteiten. Alleen entiteiten met een zone staan erin. */
+    private val index = HashMap<Int, EnumMap<Zone, HashSet<Entiteit>>>()
+    private val spelers = HashMap<Int, Int>() // PlayerID -> entity id
+    private val spelerNamen = HashMap<Int, String>()
+    /** PlayerID -> naam. */
+    val namen: Map<Int, String> get() = spelerNamen
     private val namenVoorSpel = HashMap<Int, String>() // namen die vóór CREATE_GAME gelogd zijn
     var gameId: Int? = null; private set
     var ik: Int? = null; private set
@@ -79,8 +156,11 @@ class SpelStatus(private val bron: KaartBron) {
     var resultaat = ""; private set
     var bezig = false; private set
     private val gespeeld = hashMapOf(1 to ArrayList<Pair<Int, Int>>(), 2 to ArrayList())
-    private val tellers = hashMapOf(1 to HashMap<String, Int>(), 2 to HashMap())
-    val gebeurtenissen = ArrayList<String>()
+    private val tellers = Array(3) { IntArray(Teller.entries.size) } // index = PlayerID (1 of 2)
+    private val logRegels = ArrayList<String>()
+    /** De laatste (hooguit 40) gebeurtenissen, oudste eerst. */
+    val gebeurtenissen: List<String> get() = logRegels
+    /** Stijgt bij elke zichtbare wijziging; zie het contract bovenaan de klasse. */
     var versie = 0L; private set
     /** Wordt true bij CREATE_GAME; de aanroeper zet hem terug (bv. na deckherkenning). */
     var nieuwSpel = false
@@ -88,36 +168,187 @@ class SpelStatus(private val bron: KaartBron) {
     /** Beurtnummer per speler zoals in het spel (TURN telt beide spelers). */
     val beurt get() = (turn + 1) / 2
 
-    private fun reset() {
-        entiteiten.clear(); spelers.clear(); namen.clear()
-        namen.putAll(namenVoorSpel); namenVoorSpel.clear()
-        gameId = null; ik = null; stemmen.fill(0); opzet = true; huidige = null
-        blokken.clear(); turn = 0; resultaat = ""; bezig = false
-        gespeeld.values.forEach { it.clear() }; tellers.values.forEach { it.clear() }
-        gebeurtenissen.clear()
-    }
-
-    private fun ent(id: Int) = entiteiten.getOrPut(id) { Entiteit(id) }
-    private fun tel(p: Int, sleutel: String) {
-        val t = tellers[p] ?: return
-        t[sleutel] = (t[sleutel] ?: 0) + 1
-    }
     fun naam(cardId: String) = bron.opId(cardId)?.naam ?: cardId.ifEmpty { "?" }
-    private fun kosten(cardId: String) = bron.opId(cardId)?.kosten ?: 99
 
     fun tegenstander(): Int? = ik?.let { if (it == 1) 2 else 1 }
 
-    private fun log(tekst: String) {
-        gebeurtenissen.add("B$beurt $tekst")
-        while (gebeurtenissen.size > 40) gebeurtenissen.removeAt(0)
+    // ================================================================ mutaties
+    // Alleen deze functies passen de toestand aan. Ze roepen wijzig() alleen aan als er echt
+    // iets verandert, zodat de overlay niet voor niets opnieuw tekent.
+
+    private fun wijzig() {
+        versie++
+    }
+
+    private fun startSpel() {
+        entiteiten.clear(); index.clear(); spelers.clear()
+        spelerNamen.clear(); spelerNamen.putAll(namenVoorSpel); namenVoorSpel.clear()
+        gameId = null; ik = null; stemmen.fill(0); opzet = true; huidige = null
+        blokken.clear(); turn = 0; resultaat = ""
+        gespeeld.values.forEach { it.clear() }; tellers.forEach { it.fill(0) }
+        logRegels.clear()
+        bezig = true
+        nieuwSpel = true
+        wijzig()
+    }
+
+    private fun entiteit(id: Int): Entiteit =
+        entiteiten[id] ?: Entiteit(id).also { entiteiten[id] = it; wijzig() }
+
+    private fun bakVoor(e: Entiteit): HashSet<Entiteit>? {
+        val z = e.zone ?: return null
+        return index.getOrPut(e.eigenaar) { EnumMap<Zone, HashSet<Entiteit>>(Zone::class.java) }
+            .getOrPut(z) { HashSet() }
+    }
+
+    /** Verandert zone of eigenaar van [e] en houdt de index bij. */
+    private fun verplaats(e: Entiteit, wijziging: () -> Unit) {
+        bakVoor(e)?.remove(e)
+        wijziging()
+        bakVoor(e)?.add(e)
+        wijzig()
+    }
+
+    private fun zetGetal(e: Entiteit, tag: GetalTag, waarde: Int) {
+        if (e.getal(tag) == waarde) return
+        if (tag == GetalTag.CONTROLLER) {
+            verplaats(e) { e.getallen[tag.ordinal] = waarde }
+        } else {
+            e.getallen[tag.ordinal] = waarde
+            wijzig()
+        }
+    }
+
+    private fun zetType(e: Entiteit, type: KaartType) {
+        if (e.type != type) { e.type = type; wijzig() }
+    }
+
+    private fun zetCardId(e: Entiteit, cardId: String) {
+        if (cardId.isNotEmpty() && cardId != e.cardId) { e.cardId = cardId; wijzig() }
+    }
+
+    private fun zetBeurtInHand(e: Entiteit, b: Int) {
+        if (e.beurtInHand != b) { e.beurtInHand = b; wijzig() }
+    }
+
+    private fun markeerAlsUitDeck(e: Entiteit) {
+        if (e.herkomst != Herkomst.DECK) { e.herkomst = Herkomst.DECK; wijzig() }
+    }
+
+    private fun markeerAlsGemaakt(e: Entiteit, door: Int?) {
+        if (e.herkomst != Herkomst.GEMAAKT || e.gemaaktDoor != door) {
+            e.herkomst = Herkomst.GEMAAKT; e.gemaaktDoor = door; wijzig()
+        }
+    }
+
+    private fun zetGameId(id: Int) {
+        if (gameId != id) { gameId = id; wijzig() }
+    }
+
+    private fun zetSpeler(pid: Int, eid: Int) {
+        if (spelers[pid] != eid) { spelers[pid] = eid; wijzig() }
+    }
+
+    private fun zetNaam(pid: Int, naam: String) {
+        if (spelerNamen[pid] != naam) { spelerNamen[pid] = naam; wijzig() }
+    }
+
+    private fun zetTurn(t: Int) {
+        if (turn != t) { turn = t; wijzig() }
+    }
+
+    private fun zetBezig(b: Boolean) {
+        if (bezig != b) { bezig = b; wijzig() }
+    }
+
+    private fun zetResultaat(r: String) {
+        if (resultaat != r) { resultaat = r; wijzig() }
+    }
+
+    private fun tel(p: Int, t: Teller) {
+        if (p !in 1..2) return
+        tellers[p][t.ordinal]++
+        wijzig()
     }
 
     private fun stem(p: Int) {
         if (p !in 1..2) return
         stemmen[p]++
         val ander = if (p == 1) 2 else 1
-        if (stemmen[p] >= 2 && stemmen[p] > stemmen[ander]) ik = p
+        if (stemmen[p] >= 2 && stemmen[p] > stemmen[ander] && ik != p) { ik = p; wijzig() }
     }
+
+    private fun log(tekst: String) {
+        logRegels.add("B$beurt $tekst")
+        while (logRegels.size > 40) logRegels.removeAt(0)
+        wijzig()
+    }
+
+    // ---------------- tags ----------------
+    private fun zetTag(e: Entiteit, naam: String, waarde: String, inBlok: Boolean) {
+        when (naam) {
+            "ZONE" -> zetZone(e, Zone.van(waarde), inBlok)
+            "CARDTYPE" -> zetType(e, KaartType.van(waarde))
+            "TURN" -> if (!inBlok && e.id == gameId) waarde.toIntOrNull()?.let { zetTurn(it) }
+            "PLAYSTATE" -> if (!inBlok) speelstatus(e, waarde)
+            "STATE" -> if (!inBlok && waarde == "COMPLETE" && e.id == gameId) zetBezig(false)
+            else -> GetalTag.van(naam)?.let { zetGetal(e, it, waarde.toIntOrNull() ?: 0) }
+        }
+    }
+
+    private fun zetZone(e: Entiteit, nieuw: Zone, inBlok: Boolean) {
+        val oud = e.zone
+        if (oud == nieuw) return
+        verplaats(e) { e.zone = nieuw }
+        if (oud == null && inBlok) {
+            // Opzet van een nieuwe entiteit: dit is de beginzone, geen echte verplaatsing.
+            if (opzet && nieuw == Zone.DECK) markeerAlsUitDeck(e)
+            if (nieuw == Zone.HAND) zetBeurtInHand(e, beurt)
+        } else {
+            zoneWissel(e, oud, nieuw)
+        }
+    }
+
+    private fun zoneWissel(e: Entiteit, oud: Zone?, nieuw: Zone) {
+        val p = e.eigenaar
+        if (p !in 1..2) return
+        if (nieuw == Zone.HAND) zetBeurtInHand(e, beurt)
+        if (oud == Zone.DECK && nieuw == Zone.HAND) {
+            tel(p, Teller.GETROKKEN)
+            // Een getrokken kaart waarvan je de naam kunt zien, is van jou.
+            if (e.cardId.isNotEmpty()) stem(p)
+        }
+        if (oud == Zone.PLAY && nieuw == Zone.GRAVEYARD && e.type == KaartType.MINION) tel(p, Teller.MINIONS_DOOD)
+        // oud == null: de entiteit had nog geen zone, dus hij wordt niet "in het deck geschud".
+        if (nieuw == Zone.DECK && oud != Zone.HAND && oud != null && e.herkomst != Herkomst.DECK) {
+            tel(p, Teller.IN_DECK_GESCHUD)
+        }
+    }
+
+    private fun speelstatus(e: Entiteit, waarde: String) {
+        val tekst = when (waarde) {
+            "WON" -> "Gewonnen!"
+            "LOST" -> "Verloren"
+            "TIED" -> "Gelijkspel"
+            else -> return
+        }
+        if (ik != null && spelerVan(e.id) == ik) {
+            zetResultaat(tekst)
+            log("Einde: $tekst")
+        }
+    }
+
+    private fun gespeeldDoor(e: Entiteit) {
+        val p = e.eigenaar
+        if (p !in 1..2 || e.type == KaartType.HERO_POWER || e.type == KaartType.ENCHANTMENT) return
+        gespeeld[p]!!.add(beurt to e.id)
+        wijzig()
+        if (e.type == KaartType.SPELL) tel(p, Teller.SPREUKEN)
+        val wie = if (p == ik) "Jij" else "Tgst"
+        log("$wie: ${if (e.cardId.isNotEmpty()) naam(e.cardId) else "onbekende kaart"}")
+    }
+
+    // ================================================================ logparser
 
     /** '[entityName=... id=14 ...]', '14', 'GameEntity' of een spelersnaam -> entity id. */
     private fun verwijzing(tekst0: String): Int? {
@@ -125,11 +356,11 @@ class SpelStatus(private val bron: KaartBron) {
         if (tekst.startsWith("[")) return R_ID.find(tekst)?.groupValues?.get(1)?.toInt()
         tekst.toIntOrNull()?.let { return it }
         if (tekst == "GameEntity") return gameId
-        for ((pid, n) in namen) if (n == tekst) spelers[pid]?.let { return it }
+        for ((pid, n) in spelerNamen) if (n == tekst) spelers[pid]?.let { return it }
         // Onbekende naam (bv. 'UNKNOWN HUMAN PLAYER'): koppel aan de speler zonder naam.
-        val zonder = spelers.keys.filter { it !in namen }
+        val zonder = spelers.keys.filter { it !in spelerNamen }
         if (zonder.size == 1) {
-            namen[zonder[0]] = tekst
+            zetNaam(zonder[0], tekst)
             return spelers[zonder[0]]
         }
         return null
@@ -137,140 +368,121 @@ class SpelStatus(private val bron: KaartBron) {
 
     private fun spelerVan(eid: Int) = spelers.entries.firstOrNull { it.value == eid }?.key
 
-    // ---------------- tags ----------------
-    private fun zetTag(e: Entiteit, tag: String, waarde: String, inBlok: Boolean) {
-        val oud = e.tags[tag]
-        e.tags[tag] = waarde
-        if (tag == "ZONE") {
-            if (oud == null && inBlok) {
-                if (opzet && waarde == "DECK") e.herkomst = Herkomst.DECK
-                if (waarde == "HAND") e.beurtInHand = beurt
-            } else if (oud != waarde) {
-                zoneWissel(e, oud ?: "", waarde)
-            }
-            return
-        }
-        if (inBlok) return
-        when (tag) {
-            "TURN" -> if (e.id == gameId) waarde.toIntOrNull()?.let { turn = it }
-            "PLAYSTATE" -> if (waarde == "WON" || waarde == "LOST" || waarde == "TIED") {
-                if (spelerVan(e.id) == ik && ik != null) {
-                    resultaat = when (waarde) { "WON" -> "Gewonnen!"; "LOST" -> "Verloren"; else -> "Gelijkspel" }
-                    log("Einde: $resultaat")
-                }
-            }
-            "STATE" -> if (waarde == "COMPLETE" && e.id == gameId) bezig = false
-        }
-    }
-
-    private fun zoneWissel(e: Entiteit, oud: String, nieuw: String) {
-        val p = e.eigenaar
-        if (p !in 1..2) return
-        if (nieuw == "HAND") e.beurtInHand = beurt
-        if (oud == "DECK" && nieuw == "HAND") {
-            tel(p, "getrokken")
-            // Een getrokken kaart waarvan je de naam kunt zien, is van jou.
-            if (e.cardId.isNotEmpty()) stem(p)
-        }
-        if (oud == "PLAY" && nieuw == "GRAVEYARD" && e.type == "MINION") tel(p, "minions_dood")
-        if (nieuw == "DECK" && oud != "HAND" && oud.isNotEmpty() && e.herkomst != Herkomst.DECK) tel(p, "in_deck_geschud")
-    }
-
-    // ---------------- regels ----------------
     fun verwerk(regel: String) {
-        SPELERNAAM.find(regel)?.let {
-            val pid = it.groupValues[1].toInt()
-            namen[pid] = it.groupValues[2].trim()
-            if (!bezig) namenVoorSpel[pid] = namen[pid]!!
-            return
-        }
-        val m = PREFIX.find(regel) ?: return
-        val rest = m.groupValues[2].trimEnd()
-        versie++
-
-        if (rest == "CREATE_GAME") {
-            reset()
-            bezig = true
-            nieuwSpel = true
-            return
-        }
-        // Regels als "tag=ZONE value=DECK" horen bij de laatst aangemaakte/getoonde entiteit.
-        // (Alle regels binnen een BLOCK zijn ingesprongen, dus inspringing zegt niets.)
-        if (rest.startsWith("tag=")) {
-            val t = R_TAG.find(rest)
-            if (t != null) huidige?.let { zetTag(it, t.groupValues[1], t.groupValues[2], inBlok = true) }
-            return
-        }
-        R_GAME.find(rest)?.takeIf { it.range.first == 0 }?.let {
-            gameId = it.groupValues[1].toInt(); huidige = ent(gameId!!); return
-        }
-        R_SPELER.find(rest)?.takeIf { it.range.first == 0 }?.let {
-            val eid = it.groupValues[1].toInt()
-            spelers[it.groupValues[2].toInt()] = eid
-            huidige = ent(eid); return
-        }
-        R_FULL.find(rest)?.takeIf { it.range.first == 0 }?.let {
-            val eid = it.groupValues[1].toIntOrNull() ?: verwijzing(it.groupValues[2]) ?: return
-            val e = ent(eid)
-            if (it.groupValues[3].isNotEmpty()) e.cardId = it.groupValues[3]
-            if (!opzet) {
-                e.herkomst = Herkomst.GEMAAKT
-                e.gemaaktDoor = blokken.lastOrNull()?.second
+        if (regel.contains(SPEL_MARKER)) {
+            SPELERNAAM.find(regel)?.let {
+                val pid = it.groupValues[1].toInt()
+                val naam = it.groupValues[2].trim()
+                zetNaam(pid, naam)
+                if (!bezig) namenVoorSpel[pid] = naam
+                return
             }
-            huidige = e; return
         }
-        (R_SHOW.find(rest) ?: R_CHANGE.find(rest))?.takeIf { it.range.first == 0 }?.let {
-            val eid = verwijzing(it.groupValues[1]) ?: run { huidige = null; return }
-            val e = ent(eid)
-            if (it.groupValues[2].isNotEmpty()) e.cardId = it.groupValues[2]
-            huidige = e; return
-        }
-        huidige = null
-        R_HIDE.find(rest)?.takeIf { it.range.first == 0 }?.let {
-            verwijzing(it.groupValues[1])?.let { eid -> zetTag(ent(eid), it.groupValues[2], it.groupValues[3], false) }
-            return
-        }
-        R_TAG_CHANGE.find(rest)?.takeIf { it.range.first == 0 }?.let {
-            val eid = verwijzing(it.groupValues[1]) ?: return
-            zetTag(ent(eid), it.groupValues[2], it.groupValues[3], false)
-            return
-        }
-        R_BLOCK.find(rest)?.takeIf { it.range.first == 0 }?.let {
-            opzet = false
-            val soort = it.groupValues[1]
-            val eid = verwijzing(it.groupValues[2])
-            blokken.add(soort to eid)
-            if (soort == "PLAY" && eid != null) gespeeldDoor(ent(eid))
-            return
-        }
-        if (rest.startsWith("BLOCK_END")) {
-            if (blokken.isNotEmpty()) blokken.removeAt(blokken.size - 1)
+        val start = regel.indexOf(POWER_MARKER)
+        if (start < 0) return
+        val rest = regel.substring(start + POWER_MARKER.length).trim()
+
+        // Eerst goedkoop op het begin van de regel kiezen, dan pas één (verankerde) regex.
+        when {
+            rest == "CREATE_GAME" -> startSpel()
+            // Regels als "tag=ZONE value=DECK" horen bij de laatst aangemaakte/getoonde entiteit.
+            // (Alle regels binnen een BLOCK zijn ingesprongen, dus inspringing zegt niets.)
+            rest.startsWith("tag=") -> {
+                val t = R_TAG.find(rest)
+                if (t != null) huidige?.let { zetTag(it, t.groupValues[1], t.groupValues[2], inBlok = true) }
+            }
+            rest.startsWith("TAG_CHANGE") -> { huidige = null; tagChange(rest) }
+            rest.startsWith("BLOCK_START") -> { huidige = null; blokStart(rest) }
+            rest.startsWith("BLOCK_END") -> {
+                huidige = null
+                if (blokken.isNotEmpty()) blokken.removeAt(blokken.size - 1)
+            }
+            rest.startsWith("SHOW_ENTITY") -> huidige = toonEntiteit(R_SHOW, rest)
+            rest.startsWith("CHANGE_ENTITY") -> huidige = toonEntiteit(R_CHANGE, rest)
+            rest.startsWith("FULL_ENTITY") -> volledigeEntiteit(rest)
+            rest.startsWith("HIDE_ENTITY") -> { huidige = null; verberg(rest) }
+            rest.startsWith("GameEntity") -> huidige = spelEntiteit(rest)
+            rest.startsWith("Player") -> huidige = spelerEntiteit(rest)
+            // Onbekende regelsoorten (META_DATA, SUB_SPELL_START, ...) sluiten de tag-lijst af.
+            else -> huidige = null
         }
     }
 
-    private fun gespeeldDoor(e: Entiteit) {
-        val p = e.eigenaar
-        if (p !in 1..2 || e.type == "HERO_POWER" || e.type == "ENCHANTMENT") return
-        gespeeld[p]!!.add(beurt to e.id)
-        if (e.type == "SPELL") tel(p, "spreuken")
-        val wie = if (p == ik) "Jij" else "Tgst"
-        log("$wie: ${if (e.cardId.isNotEmpty()) naam(e.cardId) else "onbekende kaart"}")
+    private fun spelEntiteit(rest: String): Entiteit? {
+        val m = R_GAME.find(rest) ?: return null
+        val id = m.groupValues[1].toInt()
+        zetGameId(id)
+        return entiteit(id)
     }
 
-    // ---------------- afgeleide gegevens ----------------
-    fun deckGrootte(p: Int?) = entiteiten.values.count {
-        it.eigenaar == p && it.zone == "DECK" && it.type != "ENCHANTMENT"
+    private fun spelerEntiteit(rest: String): Entiteit? {
+        val m = R_SPELER.find(rest) ?: return null
+        val eid = m.groupValues[1].toInt()
+        zetSpeler(m.groupValues[2].toInt(), eid)
+        return entiteit(eid)
     }
+
+    private fun volledigeEntiteit(rest: String) {
+        val m = R_FULL.find(rest)
+        if (m == null) { huidige = null; return }
+        // Let op: kan de entiteit niet bepaald worden, dan blijft 'huidige' staan (zoals altijd al).
+        val eid = m.groupValues[1].toIntOrNull() ?: verwijzing(m.groupValues[2]) ?: return
+        val e = entiteit(eid)
+        zetCardId(e, m.groupValues[3])
+        if (!opzet) markeerAlsGemaakt(e, blokken.lastOrNull()?.second)
+        huidige = e
+    }
+
+    private fun toonEntiteit(patroon: Regex, rest: String): Entiteit? {
+        val m = patroon.find(rest) ?: return null
+        val eid = verwijzing(m.groupValues[1]) ?: return null
+        val e = entiteit(eid)
+        zetCardId(e, m.groupValues[2])
+        return e
+    }
+
+    private fun verberg(rest: String) {
+        val m = R_HIDE.find(rest) ?: return
+        val eid = verwijzing(m.groupValues[1]) ?: return
+        zetTag(entiteit(eid), m.groupValues[2], m.groupValues[3], inBlok = false)
+    }
+
+    private fun tagChange(rest: String) {
+        val m = R_TAG_CHANGE.find(rest) ?: return
+        val eid = verwijzing(m.groupValues[1]) ?: return
+        zetTag(entiteit(eid), m.groupValues[2], m.groupValues[3], inBlok = false)
+    }
+
+    private fun blokStart(rest: String) {
+        val m = R_BLOCK.find(rest) ?: return
+        opzet = false
+        val soort = m.groupValues[1]
+        val eid = verwijzing(m.groupValues[2])
+        blokken.add(soort to eid)
+        if (soort == "PLAY" && eid != null) gespeeldDoor(entiteit(eid))
+    }
+
+    // ================================================================ afgeleide gegevens
+
+    /** Entiteiten van speler [p] in zone [z] (leeg als p null is). */
+    private fun bak(p: Int?, z: Zone): Set<Entiteit> =
+        if (p == null) emptySet() else index[p]?.get(z) ?: emptySet()
+
+    /** Alle entiteiten van speler [p] die een zone hebben, op entiteit-id. */
+    private fun vanSpeler(p: Int): List<Entiteit> =
+        index[p]?.values?.flatten()?.sortedBy { it.id } ?: emptyList()
+
+    fun deckGrootte(p: Int?) = bak(p, Zone.DECK).count { it.type != KaartType.ENCHANTMENT }
 
     /** Resterende kaarten van je eigen deck, gesorteerd op kosten. */
     fun eigenResterend(): List<DeckRij> {
         val mij = ik
         val uitDeck = HashMap<String, Int>()
-        val extra = HashMap<String, Int>()
-        if (mij != null) for (e in entiteiten.values) {
-            if (e.eigenaar != mij || e.type == "ENCHANTMENT" || e.cardId.isEmpty()) continue
-            if (e.herkomst == Herkomst.DECK && e.zone != "DECK") uitDeck.merge(e.cardId, 1, Int::plus)
-            else if (e.herkomst != Herkomst.DECK && e.zone == "DECK") extra.merge(e.cardId, 1, Int::plus)
+        val extra = LinkedHashMap<String, Int>()
+        if (mij != null) for (e in vanSpeler(mij)) {
+            if (e.type == KaartType.ENCHANTMENT || e.cardId.isEmpty()) continue
+            if (e.herkomst == Herkomst.DECK && e.zone != Zone.DECK) uitDeck.merge(e.cardId, 1, Int::plus)
+            else if (e.herkomst != Herkomst.DECK && e.zone == Zone.DECK) extra.merge(e.cardId, 1, Int::plus)
         }
         val rijen = ArrayList<DeckRij>()
         fun rij(id: String, over: Int, totaal: Int, isExtra: Boolean) {
@@ -283,9 +495,8 @@ class SpelStatus(private val bron: KaartBron) {
         return rijen
     }
 
-    fun hand(p: Int?): List<HandKaart> = entiteiten.values
-        .filter { it.eigenaar == p && it.zone == "HAND" }
-        .sortedBy { it.int("ZONE_POSITION") }
+    fun hand(p: Int?): List<HandKaart> = bak(p, Zone.HAND)
+        .sortedWith(compareBy<Entiteit> { it.getal(GetalTag.ZONE_POSITION) }.thenBy { it.id })
         .map { e ->
             HandKaart(
                 naam = if (e.cardId.isNotEmpty()) naam(e.cardId) else null,
@@ -298,32 +509,38 @@ class SpelStatus(private val bron: KaartBron) {
 
     /** (beurt, kaartnaam) van alle gespeelde kaarten van speler p. */
     fun gespeeldeKaarten(p: Int?): List<Pair<Int, String>> =
-        (gespeeld[p] ?: emptyList<Pair<Int, Int>>()).mapNotNull { (b, eid) ->
+        (p?.let { gespeeld[it] } ?: emptyList<Pair<Int, Int>>()).mapNotNull { (b, eid) ->
             entiteiten[eid]?.let { b to (if (it.cardId.isNotEmpty()) naam(it.cardId) else "onbekend") }
         }
 
     private fun spelerEnHeld(p: Int?): Pair<Entiteit?, Entiteit?> {
-        val speler = spelers[p]?.let { entiteiten[it] }
-        val held = speler?.let { entiteiten[it.int("HERO_ENTITY")] }
+        val speler = p?.let { spelers[it] }?.let { entiteiten[it] }
+        val held = speler?.let { entiteiten[it.getal(GetalTag.HERO_ENTITY)] }
         return speler to held
     }
 
     /** Geheimen/quests (met voortgang), wapen en betoveringen op held of speler. */
     fun effecten(p: Int?): Effecten {
         val (speler, held) = spelerEnHeld(p)
+        val geheimen = bak(p, Zone.SECRET).sortedBy { it.id }.map { e ->
+            val totaal = e.getal(GetalTag.QUEST_PROGRESS_TOTAL)
+            val voortgang = if (totaal > 0) " (${e.getal(GetalTag.QUEST_PROGRESS)}/$totaal)" else ""
+            (if (e.cardId.isNotEmpty()) naam(e.cardId) else "Onbekend geheim") + voortgang
+        }
+        val wapen = bak(p, Zone.PLAY).filter { it.type == KaartType.WEAPON }.maxByOrNull { it.id }?.let { e ->
+            val over = e.getal(GetalTag.DURABILITY) - e.getal(GetalTag.DAMAGE)
+            "${naam(e.cardId)} (${e.getal(GetalTag.ATK)}/$over)"
+        }
+        // Betoveringen horen bij wie ze vastzitten (ATTACHED), niet bij wie ze beheert:
+        // daarom alle PLAY-bakken bekijken, van elke eigenaar.
         val doelen = setOfNotNull(speler?.id, held?.id)
-        val geheimen = ArrayList<String>()
         val betoveringen = LinkedHashMap<String, Int>()
-        var wapen: String? = null
-        for (e in entiteiten.values) {
-            if (e.zone == "SECRET" && e.eigenaar == p) {
-                val totaal = e.int("QUEST_PROGRESS_TOTAL")
-                val voortgang = if (totaal > 0) " (${e.int("QUEST_PROGRESS")}/$totaal)" else ""
-                geheimen.add((if (e.cardId.isNotEmpty()) naam(e.cardId) else "Onbekend geheim") + voortgang)
-            } else if (e.zone == "PLAY" && e.type == "WEAPON" && e.eigenaar == p) {
-                wapen = "${naam(e.cardId)} (${e.int("ATK")}/${e.int("DURABILITY") - e.int("DAMAGE")})"
-            } else if (e.zone == "PLAY" && e.type == "ENCHANTMENT" && e.int("ATTACHED") in doelen && e.cardId.isNotEmpty()) {
-                betoveringen.merge(naam(e.cardId), 1, Int::plus)
+        if (doelen.isNotEmpty()) {
+            val inSpel = index.values.flatMap { it[Zone.PLAY] ?: emptySet() }.sortedBy { it.id }
+            for (e in inSpel) {
+                if (e.type == KaartType.ENCHANTMENT && e.cardId.isNotEmpty() && e.getal(GetalTag.ATTACHED) in doelen) {
+                    betoveringen.merge(naam(e.cardId), 1, Int::plus)
+                }
             }
         }
         return Effecten(geheimen, wapen, betoveringen.toList())
@@ -331,40 +548,46 @@ class SpelStatus(private val bron: KaartBron) {
 
     fun statistieken(p: Int?): LinkedHashMap<String, String> {
         val (speler, held) = spelerEnHeld(p)
-        val t = tellers[p] ?: HashMap()
+        val t = if (p != null && p in 1..2) tellers[p] else GEEN_TELLERS
+        fun teller(x: Teller) = t[x.ordinal]
         val s = LinkedHashMap<String, String>()
         if (held != null) {
-            s["Leven"] = "${held.int("HEALTH") - held.int("DAMAGE")}" +
-                (if (held.int("ARMOR") > 0) " +${held.int("ARMOR")} pantser" else "")
+            val armor = held.getal(GetalTag.ARMOR)
+            s["Leven"] = "${held.getal(GetalTag.HEALTH) - held.getal(GetalTag.DAMAGE)}" +
+                (if (armor > 0) " +$armor pantser" else "")
         }
         if (speler != null) {
-            s["Mana"] = "${speler.int("RESOURCES") - speler.int("RESOURCES_USED")}/${speler.int("RESOURCES")}"
+            val mana = speler.getal(GetalTag.RESOURCES)
+            s["Mana"] = "${mana - speler.getal(GetalTag.RESOURCES_USED)}/$mana"
         }
-        s["Hand"] = "${hand(p).size}"
+        s["Hand"] = "${bak(p, Zone.HAND).size}"
         s["Deck"] = "${deckGrootte(p)}"
-        s["Getrokken"] = "${t["getrokken"] ?: 0}"
-        s["Spreuken gespeeld"] = "${t["spreuken"] ?: 0}"
-        s["Minions gestorven"] = "${t["minions_dood"] ?: 0}"
-        if ((t["in_deck_geschud"] ?: 0) > 0) s["In deck geschud"] = "${t["in_deck_geschud"]}"
+        s["Getrokken"] = "${teller(Teller.GETROKKEN)}"
+        s["Spreuken gespeeld"] = "${teller(Teller.SPREUKEN)}"
+        s["Minions gestorven"] = "${teller(Teller.MINIONS_DOOD)}"
+        if (teller(Teller.IN_DECK_GESCHUD) > 0) s["In deck geschud"] = "${teller(Teller.IN_DECK_GESCHUD)}"
         if (speler != null) {
-            if (speler.int("FATIGUE") > 0) s["Vermoeidheid"] = "${speler.int("FATIGUE")}"
-            if (speler.int("CORPSES") > 0) s["Lijken"] = "${speler.int("CORPSES")}"
+            if (speler.getal(GetalTag.FATIGUE) > 0) s["Vermoeidheid"] = "${speler.getal(GetalTag.FATIGUE)}"
+            if (speler.getal(GetalTag.CORPSES) > 0) s["Lijken"] = "${speler.getal(GetalTag.CORPSES)}"
         }
         return s
     }
 
     companion object {
-        private val PREFIX = Regex("""GameState\.DebugPrintPower\(\) - (\s*)(.*)$""")
+        private const val SPEL_MARKER = "GameState.DebugPrintGame() - "
+        private const val POWER_MARKER = "GameState.DebugPrintPower() - "
         private val SPELERNAAM = Regex("""GameState\.DebugPrintGame\(\) - PlayerID=(\d+), PlayerName=(.*)$""")
-        private val R_GAME = Regex("""GameEntity EntityID=(\d+)""")
-        private val R_SPELER = Regex("""Player EntityID=(\d+) PlayerID=(\d+)""")
-        private val R_FULL = Regex("""FULL_ENTITY - (?:Creating|Updating) (?:ID=(\d+)|Entity=(.+?)) CardID=(\S*)""")
-        private val R_SHOW = Regex("""SHOW_ENTITY - Updating Entity=(.+) CardID=(\S*)$""")
-        private val R_CHANGE = Regex("""CHANGE_ENTITY - Updating Entity=(.+) CardID=(\S*)$""")
-        private val R_HIDE = Regex("""HIDE_ENTITY - Entity=(.+) tag=(\S+) value=(\S+)""")
-        private val R_TAG_CHANGE = Regex("""TAG_CHANGE Entity=(.+) tag=(\S+) value=(\S+)""")
+        // Met '^' verankerd: Java probeert een verankerd patroon alleen op positie 0.
+        private val R_GAME = Regex("""^GameEntity EntityID=(\d+)""")
+        private val R_SPELER = Regex("""^Player EntityID=(\d+) PlayerID=(\d+)""")
+        private val R_FULL = Regex("""^FULL_ENTITY - (?:Creating|Updating) (?:ID=(\d+)|Entity=(.+?)) CardID=(\S*)""")
+        private val R_SHOW = Regex("""^SHOW_ENTITY - Updating Entity=(.+) CardID=(\S*)$""")
+        private val R_CHANGE = Regex("""^CHANGE_ENTITY - Updating Entity=(.+) CardID=(\S*)$""")
+        private val R_HIDE = Regex("""^HIDE_ENTITY - Entity=(.+) tag=(\S+) value=(\S+)""")
+        private val R_TAG_CHANGE = Regex("""^TAG_CHANGE Entity=(.+) tag=(\S+) value=(\S+)""")
         private val R_TAG = Regex("""tag=(\S+) value=(\S+)""")
-        private val R_BLOCK = Regex("""BLOCK_START BlockType=(\S+) Entity=(.+?) EffectCardId=""")
+        private val R_BLOCK = Regex("""^BLOCK_START BlockType=(\S+) Entity=(.+?) EffectCardId=""")
         private val R_ID = Regex("""(?:^|[\s\[])id=(\d+)""")
+        private val GEEN_TELLERS = IntArray(Teller.entries.size)
     }
 }

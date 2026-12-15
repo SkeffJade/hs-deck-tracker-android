@@ -1,0 +1,374 @@
+# SYNTHETISCHE Power.log - met de hand geschreven in het formaat van Hearthstone, GEEN echte opname.
+# Twee potjes: het eerste met trekken, mulligan, De Munt, een geheim, een wapen, een quest, betoveringen,
+# een kaart die in het deck geschud wordt, CHANGE_ENTITY, HIDE_ENTITY en ruis; het tweede kort, na CREATE_GAME.
+D 19:30:58.1000000 GameState.DebugPrintPowerList() - Count=1
+D 19:30:58.0007919 GameState.DebugPrintPower() - CREATE_GAME
+D 19:30:58.0015838 GameState.DebugPrintPower() -     GameEntity EntityID=1
+D 19:30:58.0023757 GameState.DebugPrintPower() -         tag=CARDTYPE value=GAME
+D 19:30:58.0031676 GameState.DebugPrintPower() -         tag=ZONE value=PLAY
+D 19:30:58.0039595 GameState.DebugPrintPower() -         tag=ENTITY_ID value=1
+D 19:30:58.0047514 GameState.DebugPrintPower() -     Player EntityID=2 PlayerID=1 GameAccountId=[hi=144115193835963207 lo=11111111]
+D 19:30:58.0055433 GameState.DebugPrintPower() -         tag=PLAYSTATE value=PLAYING
+D 19:30:58.0063352 GameState.DebugPrintPower() -         tag=HERO_ENTITY value=64
+D 19:30:58.0071271 GameState.DebugPrintPower() -         tag=MAXHANDSIZE value=10
+D 19:30:58.0079190 GameState.DebugPrintPower() -         tag=PLAYER_ID value=1
+D 19:30:58.0087109 GameState.DebugPrintPower() -         tag=ZONE value=PLAY
+D 19:30:58.0095028 GameState.DebugPrintPower() -         tag=CONTROLLER value=1
+D 19:30:58.0102947 GameState.DebugPrintPower() -         tag=CARDTYPE value=PLAYER
+D 19:30:58.0110866 GameState.DebugPrintPower() -     Player EntityID=3 PlayerID=2 GameAccountId=[hi=144115193835963207 lo=22222222]
+D 19:30:58.0118785 GameState.DebugPrintPower() -         tag=PLAYSTATE value=PLAYING
+D 19:30:58.0126704 GameState.DebugPrintPower() -         tag=HERO_ENTITY value=66
+D 19:30:58.0134623 GameState.DebugPrintPower() -         tag=PLAYER_ID value=2
+D 19:30:58.0142542 GameState.DebugPrintPower() -         tag=ZONE value=PLAY
+D 19:30:58.0150461 GameState.DebugPrintPower() -         tag=CONTROLLER value=2
+D 19:30:58.0158380 GameState.DebugPrintPower() -         tag=CARDTYPE value=PLAYER
+D 19:30:58.0166299 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=4 CardID=
+D 19:30:58.0174218 GameState.DebugPrintPower() -         tag=ZONE value=DECK
+D 19:30:58.0182137 GameState.DebugPrintPower() -         tag=CONTROLLER value=1
+D 19:30:58.0190056 GameState.DebugPrintPower() -         tag=ENTITY_ID value=4
+D 19:30:58.0197975 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=5 CardID=
+D 19:30:58.0205894 GameState.DebugPrintPower() -         tag=ZONE value=DECK
+D 19:30:58.0213813 GameState.DebugPrintPower() -         tag=CONTROLLER value=1
+D 19:30:58.0221732 GameState.DebugPrintPower() -         tag=ENTITY_ID value=5
+D 19:30:58.0229651 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=6 CardID=
+D 19:30:58.0237570 GameState.DebugPrintPower() -         tag=ZONE value=DECK
+D 19:30:58.0245489 GameState.DebugPrintPower() -         tag=CONTROLLER value=1
+D 19:30:58.0253408 GameState.DebugPrintPower() -         tag=ENTITY_ID value=6
+D 19:30:58.0261327 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=7 CardID=
+D 19:30:58.0269246 GameState.DebugPrintPower() -         tag=ZONE value=DECK
+D 19:30:58.0277165 GameState.DebugPrintPower() -         tag=CONTROLLER value=1
+D 19:30:58.0285084 GameState.DebugPrintPower() -         tag=ENTITY_ID value=7
+D 19:30:58.0293003 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=8 CardID=
+D 19:30:58.0300922 GameState.DebugPrintPower() -         tag=ZONE value=DECK
+D 19:30:58.0308841 GameState.DebugPrintPower() -         tag=CONTROLLER value=1
+D 19:30:59.0316760 GameState.DebugPrintPower() -         tag=ENTITY_ID value=8
+D 19:30:59.0324679 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=9 CardID=
+D 19:30:59.0332598 GameState.DebugPrintPower() -         tag=ZONE value=DECK
+D 19:30:59.0340517 GameState.DebugPrintPower() -         tag=CONTROLLER value=1
+D 19:30:59.0348436 GameState.DebugPrintPower() -         tag=ENTITY_ID value=9
+D 19:30:59.0356355 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=10 CardID=
+D 19:30:59.0364274 GameState.DebugPrintPower() -         tag=ZONE value=DECK
+D 19:30:59.0372193 GameState.DebugPrintPower() -         tag=CONTROLLER value=1
+D 19:30:59.0380112 GameState.DebugPrintPower() -         tag=ENTITY_ID value=10
+D 19:30:59.0388031 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=11 CardID=
+D 19:30:59.0395950 GameState.DebugPrintPower() -         tag=ZONE value=DECK
+D 19:30:59.0403869 GameState.DebugPrintPower() -         tag=CONTROLLER value=1
+D 19:30:59.0411788 GameState.DebugPrintPower() -         tag=ENTITY_ID value=11
+D 19:30:59.0419707 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=12 CardID=
+D 19:30:59.0427626 GameState.DebugPrintPower() -         tag=ZONE value=DECK
+D 19:30:59.0435545 GameState.DebugPrintPower() -         tag=CONTROLLER value=1
+D 19:30:59.0443464 GameState.DebugPrintPower() -         tag=ENTITY_ID value=12
+D 19:30:59.0451383 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=13 CardID=
+D 19:30:59.0459302 GameState.DebugPrintPower() -         tag=ZONE value=DECK
+D 19:30:59.0467221 GameState.DebugPrintPower() -         tag=CONTROLLER value=1
+D 19:30:59.0475140 GameState.DebugPrintPower() -         tag=ENTITY_ID value=13
+D 19:30:59.0483059 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=14 CardID=
+D 19:30:59.0490978 GameState.DebugPrintPower() -         tag=ZONE value=DECK
+D 19:30:59.0498897 GameState.DebugPrintPower() -         tag=CONTROLLER value=2
+D 19:30:59.0506816 GameState.DebugPrintPower() -         tag=ENTITY_ID value=14
+D 19:30:59.0514735 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=15 CardID=
+D 19:30:59.0522654 GameState.DebugPrintPower() -         tag=ZONE value=DECK
+D 19:30:59.0530573 GameState.DebugPrintPower() -         tag=CONTROLLER value=2
+D 19:30:59.0538492 GameState.DebugPrintPower() -         tag=ENTITY_ID value=15
+D 19:30:59.0546411 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=16 CardID=
+D 19:30:59.0554330 GameState.DebugPrintPower() -         tag=ZONE value=DECK
+D 19:30:59.0562249 GameState.DebugPrintPower() -         tag=CONTROLLER value=2
+D 19:30:59.0570168 GameState.DebugPrintPower() -         tag=ENTITY_ID value=16
+D 19:30:59.0578087 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=17 CardID=
+D 19:30:59.0586006 GameState.DebugPrintPower() -         tag=ZONE value=DECK
+D 19:30:59.0593925 GameState.DebugPrintPower() -         tag=CONTROLLER value=2
+D 19:30:59.0601844 GameState.DebugPrintPower() -         tag=ENTITY_ID value=17
+D 19:30:59.0609763 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=18 CardID=
+D 19:30:59.0617682 GameState.DebugPrintPower() -         tag=ZONE value=DECK
+D 19:30:59.0625601 GameState.DebugPrintPower() -         tag=CONTROLLER value=2
+D 19:31:00.0633520 GameState.DebugPrintPower() -         tag=ENTITY_ID value=18
+D 19:31:00.0641439 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=19 CardID=
+D 19:31:00.0649358 GameState.DebugPrintPower() -         tag=ZONE value=DECK
+D 19:31:00.0657277 GameState.DebugPrintPower() -         tag=CONTROLLER value=2
+D 19:31:00.0665196 GameState.DebugPrintPower() -         tag=ENTITY_ID value=19
+D 19:31:00.0673115 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=20 CardID=
+D 19:31:00.0681034 GameState.DebugPrintPower() -         tag=ZONE value=DECK
+D 19:31:00.0688953 GameState.DebugPrintPower() -         tag=CONTROLLER value=2
+D 19:31:00.0696872 GameState.DebugPrintPower() -         tag=ENTITY_ID value=20
+D 19:31:00.0704791 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=21 CardID=
+D 19:31:00.0712710 GameState.DebugPrintPower() -         tag=ZONE value=DECK
+D 19:31:00.0720629 GameState.DebugPrintPower() -         tag=CONTROLLER value=2
+D 19:31:00.0728548 GameState.DebugPrintPower() -         tag=ENTITY_ID value=21
+D 19:31:00.0736467 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=22 CardID=
+D 19:31:00.0744386 GameState.DebugPrintPower() -         tag=ZONE value=DECK
+D 19:31:00.0752305 GameState.DebugPrintPower() -         tag=CONTROLLER value=2
+D 19:31:00.0760224 GameState.DebugPrintPower() -         tag=ENTITY_ID value=22
+D 19:31:00.0768143 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=23 CardID=
+D 19:31:00.0776062 GameState.DebugPrintPower() -         tag=ZONE value=DECK
+D 19:31:00.0783981 GameState.DebugPrintPower() -         tag=CONTROLLER value=2
+D 19:31:00.0791900 GameState.DebugPrintPower() -         tag=ENTITY_ID value=23
+D 19:31:00.0799819 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=64 CardID=HERO_08
+D 19:31:00.0807738 GameState.DebugPrintPower() -         tag=HEALTH value=30
+D 19:31:00.0815657 GameState.DebugPrintPower() -         tag=ZONE value=PLAY
+D 19:31:00.0823576 GameState.DebugPrintPower() -         tag=CONTROLLER value=1
+D 19:31:00.0831495 GameState.DebugPrintPower() -         tag=CARDTYPE value=HERO
+D 19:31:00.0839414 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=65 CardID=HERO_08bp
+D 19:31:00.0847333 GameState.DebugPrintPower() -         tag=COST value=2
+D 19:31:00.0855252 GameState.DebugPrintPower() -         tag=ZONE value=PLAY
+D 19:31:00.0863171 GameState.DebugPrintPower() -         tag=CONTROLLER value=1
+D 19:31:00.0871090 GameState.DebugPrintPower() -         tag=CARDTYPE value=HERO_POWER
+D 19:31:00.0879009 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=66 CardID=HERO_01
+D 19:31:00.0886928 GameState.DebugPrintPower() -         tag=HEALTH value=30
+D 19:31:00.0894847 GameState.DebugPrintPower() -         tag=ZONE value=PLAY
+D 19:31:00.0902766 GameState.DebugPrintPower() -         tag=CONTROLLER value=2
+D 19:31:00.0910685 GameState.DebugPrintPower() -         tag=CARDTYPE value=HERO
+D 19:31:00.0918604 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=67 CardID=HERO_01bp
+D 19:31:00.0926523 GameState.DebugPrintPower() -         tag=ZONE value=PLAY
+D 19:31:00.0934442 GameState.DebugPrintPower() -         tag=CONTROLLER value=2
+D 19:31:00.0942361 GameState.DebugPrintPower() -         tag=CARDTYPE value=HERO_POWER
+D 19:31:01.0950280 GameState.DebugPrintGame() - BuildNumber=12345
+D 19:31:01.0958199 GameState.DebugPrintGame() - GameType=GT_RANKED
+D 19:31:01.0966118 GameState.DebugPrintGame() - FormatType=FT_STANDARD
+D 19:31:01.0974037 GameState.DebugPrintGame() - PlayerID=1, PlayerName=Speler#1234
+D 19:31:01.0981956 GameState.DebugPrintGame() - PlayerID=2, PlayerName=Tegenstander#5678
+D 19:31:01.0989875 GameState.DebugPrintPower() - TAG_CHANGE Entity=GameEntity tag=STATE value=RUNNING 
+D 19:31:01.0997794 GameState.DebugPrintPower() - TAG_CHANGE Entity=Speler#1234 tag=PLAYSTATE value=PLAYING 
+D 19:31:01.1005713 GameState.DebugPrintPower() - BLOCK_START BlockType=TRIGGER Entity=GameEntity EffectCardId=System.Collections.Generic.List`1[System.String] EffectIndex=-1 Target=0 SubOption=-1 TriggerKeyword=TAG_NOT_SET
+D 19:31:01.1013632 GameState.DebugPrintPower() -     TAG_CHANGE Entity=GameEntity tag=STEP value=BEGIN_DRAW 
+D 19:31:01.1021551 GameState.DebugPrintPower() -     SHOW_ENTITY - Updating Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id=4 zone=DECK zonePos=0 cardId= player=1] CardID=CS2_029
+D 19:31:01.1029470 GameState.DebugPrintPower() -         tag=CONTROLLER value=1
+D 19:31:01.1037389 GameState.DebugPrintPower() -         tag=CARDTYPE value=SPELL
+D 19:31:01.1045308 GameState.DebugPrintPower() -         tag=COST value=4
+D 19:31:01.1053227 GameState.DebugPrintPower() -         tag=ZONE value=HAND
+D 19:31:01.1061146 GameState.DebugPrintPower() -         tag=ZONE_POSITION value=1
+D 19:31:01.1069065 GameState.DebugPrintPower() -     SHOW_ENTITY - Updating Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id=5 zone=DECK zonePos=0 cardId= player=1] CardID=EX1_029
+D 19:31:01.1076984 GameState.DebugPrintPower() -         tag=CARDTYPE value=MINION
+D 19:31:01.1084903 GameState.DebugPrintPower() -         tag=ZONE value=HAND
+D 19:31:01.1092822 GameState.DebugPrintPower() -         tag=ZONE_POSITION value=2
+D 19:31:01.1100741 GameState.DebugPrintPower() -     SHOW_ENTITY - Updating Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id=6 zone=DECK zonePos=0 cardId= player=1] CardID=CS2_182
+D 19:31:01.1108660 GameState.DebugPrintPower() -         tag=CARDTYPE value=MINION
+D 19:31:01.1116579 GameState.DebugPrintPower() -         tag=ZONE value=HAND
+D 19:31:01.1124498 GameState.DebugPrintPower() -         tag=ZONE_POSITION value=3
+D 19:31:01.1132417 GameState.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id=14 zone=DECK zonePos=0 cardId= player=2] tag=ZONE value=HAND 
+D 19:31:01.1140336 GameState.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id=14 zone=HAND zonePos=0 cardId= player=2] tag=ZONE_POSITION value=1 
+D 19:31:01.1148255 GameState.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id=15 zone=DECK zonePos=0 cardId= player=2] tag=ZONE value=HAND 
+D 19:31:01.1156174 GameState.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id=15 zone=HAND zonePos=0 cardId= player=2] tag=ZONE_POSITION value=2 
+D 19:31:01.1164093 GameState.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id=16 zone=DECK zonePos=0 cardId= player=2] tag=ZONE value=HAND 
+D 19:31:01.1172012 GameState.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id=16 zone=HAND zonePos=0 cardId= player=2] tag=ZONE_POSITION value=3 
+D 19:31:01.1179931 GameState.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id=17 zone=DECK zonePos=0 cardId= player=2] tag=ZONE value=HAND 
+D 19:31:01.1187850 GameState.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id=17 zone=HAND zonePos=0 cardId= player=2] tag=ZONE_POSITION value=4 
+D 19:31:01.1195769 GameState.DebugPrintPower() - BLOCK_END
+D 19:31:01.1203688 PowerTaskList.DebugPrintPower() -     TAG_CHANGE Entity=GameEntity tag=STEP value=BEGIN_DRAW 
+D 19:31:01.1211607 PowerTaskList.DebugPrintPower() -     SHOW_ENTITY - Updating Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id=4 zone=DECK zonePos=0 cardId= player=1] CardID=CS2_029
+D 19:31:02.2000000 GameState.DebugPrintEntityChoices() - id=1 Player=Speler#1234 TaskList= ChoiceType=MULLIGAN CountMin=0 CountMax=3
+D 19:31:09.3000000 GameState.SendChoices() - id=1 ChoiceType=MULLIGAN
+D 19:31:01.1235364 GameState.DebugPrintPower() - BLOCK_START BlockType=TRIGGER Entity=GameEntity EffectCardId= EffectIndex=0 Target=0 SubOption=-1 
+D 19:31:01.1243283 GameState.DebugPrintPower() -     HIDE_ENTITY - Entity=[entityName=Yeti id=6 zone=HAND zonePos=3 cardId=CS2_182 player=1] tag=ZONE value=DECK 
+D 19:31:01.1251202 GameState.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Yeti id=6 zone=HAND zonePos=3 cardId=CS2_182 player=1] tag=ZONE value=DECK 
+D 19:31:01.1259121 GameState.DebugPrintPower() -     SHOW_ENTITY - Updating Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id=7 zone=DECK zonePos=0 cardId= player=1] CardID=CS2_024
+D 19:31:02.1267040 GameState.DebugPrintPower() -         tag=CARDTYPE value=SPELL
+D 19:31:02.1274959 GameState.DebugPrintPower() -         tag=ZONE value=HAND
+D 19:31:02.1282878 GameState.DebugPrintPower() -         tag=ZONE_POSITION value=3
+D 19:31:02.1290797 GameState.DebugPrintPower() - BLOCK_END
+D 19:31:02.1298716 GameState.DebugPrintPower() - BLOCK_START BlockType=TRIGGER Entity=GameEntity EffectCardId= EffectIndex=0 Target=0 SubOption=-1 
+D 19:31:02.1306635 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=68 CardID=
+D 19:31:02.1314554 GameState.DebugPrintPower() -         tag=ZONE value=HAND
+D 19:31:02.1322473 GameState.DebugPrintPower() -         tag=CONTROLLER value=2
+D 19:31:02.1330392 GameState.DebugPrintPower() -         tag=ZONE_POSITION value=5
+D 19:31:02.1338311 GameState.DebugPrintPower() -         tag=CREATOR value=1
+D 19:31:02.1346230 GameState.DebugPrintPower() -     FULL_ENTITY - Updating [entityName=UNKNOWN ENTITY [cardType=INVALID] id=68 zone=HAND zonePos=5 cardId= player=2] CardID=
+D 19:31:02.1354149 GameState.DebugPrintPower() -         tag=ZONE_POSITION value=9
+D 19:31:02.1362068 GameState.DebugPrintPower() - BLOCK_END
+D 19:31:02.1369987 GameState.DebugPrintPower() - TAG_CHANGE Entity=GameEntity tag=TURN value=1 
+D 19:31:02.1377906 GameState.DebugPrintPower() - BLOCK_START BlockType=TRIGGER Entity=Speler#1234 EffectCardId= EffectIndex=-1 Target=0 SubOption=-1 TriggerKeyword=TAG_NOT_SET
+D 19:31:02.1385825 GameState.DebugPrintPower() -     TAG_CHANGE Entity=Speler#1234 tag=RESOURCES value=1 
+D 19:31:02.1393744 GameState.DebugPrintPower() -     SHOW_ENTITY - Updating Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id=8 zone=DECK zonePos=0 cardId= player=1] CardID=EX1_029
+D 19:31:02.1401663 GameState.DebugPrintPower() -         tag=CARDTYPE value=MINION
+D 19:31:02.1409582 GameState.DebugPrintPower() -         tag=ZONE value=HAND
+D 19:31:02.1417501 GameState.DebugPrintPower() -         tag=ZONE_POSITION value=4
+D 19:31:02.1425420 GameState.DebugPrintPower() - BLOCK_END
+D 19:31:20.4000000 GameState.DebugPrintOptions() - id=2
+D 19:31:20.4000000 GameState.DebugPrintOptions() -   option 0 type=END_TURN mainEntity= error=INVALID errorParam=
+D 19:31:21.5000000 GameState.SendOption() - selectedOption=1 selectedSubOption=-1 selectedTarget=0 selectedPosition=0
+D 19:31:02.1457096 GameState.DebugPrintPower() - BLOCK_START BlockType=PLAY Entity=[entityName=Leprakabouter id=5 zone=HAND zonePos=2 cardId=EX1_029 player=1] EffectCardId= EffectIndex=0 Target=0 SubOption=-1 
+D 19:31:02.1465015 GameState.DebugPrintPower() -     TAG_CHANGE Entity=Speler#1234 tag=RESOURCES_USED value=1 
+D 19:31:02.1472934 GameState.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Leprakabouter id=5 zone=HAND zonePos=2 cardId=EX1_029 player=1] tag=ZONE value=PLAY 
+D 19:31:02.1480853 GameState.DebugPrintPower() -     META_DATA - Meta=TARGET Data=0 InfoCount=1
+D 19:31:02.1488772 GameState.DebugPrintPower() -         Info[0] = [entityName=Leprakabouter id=5 zone=PLAY zonePos=1 cardId=EX1_029 player=1]
+D 19:31:02.1496691 GameState.DebugPrintPower() -         tag=ZONE_POSITION value=7
+D 19:31:02.1504610 GameState.DebugPrintPower() - BLOCK_END
+D 19:31:02.1512529 PowerTaskList.DebugPrintPower() -     BLOCK_START BlockType=PLAY Entity=[entityName=Leprakabouter id=5 zone=HAND zonePos=2 cardId=EX1_029 player=1] EffectCardId= EffectIndex=0 Target=0 SubOption=-1 
+D 19:31:02.1520448 PowerTaskList.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Leprakabouter id=5 zone=HAND zonePos=2 cardId=EX1_029 player=1] tag=ZONE value=PLAY 
+D 19:31:02.1528367 PowerTaskList.DebugPrintPower() -     BLOCK_END
+D 19:31:02.1536286 GameState.DebugPrintPower() - TAG_CHANGE Entity=GameEntity tag=TURN value=2 
+D 19:31:02.1544205 GameState.DebugPrintPower() - BLOCK_START BlockType=TRIGGER Entity=Tegenstander#5678 EffectCardId= EffectIndex=-1 Target=0 SubOption=-1 TriggerKeyword=TAG_NOT_SET
+D 19:31:02.1552124 GameState.DebugPrintPower() -     TAG_CHANGE Entity=Tegenstander#5678 tag=RESOURCES value=1 
+D 19:31:02.1560043 GameState.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id=18 zone=DECK zonePos=0 cardId= player=2] tag=ZONE value=HAND 
+D 19:31:02.1567962 GameState.DebugPrintPower() - BLOCK_END
+D 19:31:02.1575881 GameState.DebugPrintPower() - BLOCK_START BlockType=PLAY Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id=68 zone=HAND zonePos=5 cardId= player=2] EffectCardId= EffectIndex=0 Target=0 SubOption=-1 
+D 19:31:03.1583800 GameState.DebugPrintPower() -     SHOW_ENTITY - Updating Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id=68 zone=HAND zonePos=5 cardId= player=2] CardID=GAME_005
+D 19:31:03.1591719 GameState.DebugPrintPower() -         tag=CARDTYPE value=SPELL
+D 19:31:03.1599638 GameState.DebugPrintPower() -         tag=COST value=0
+D 19:31:03.1607557 GameState.DebugPrintPower() -     TAG_CHANGE Entity=Tegenstander#5678 tag=TEMP_RESOURCES value=1 
+D 19:31:03.1615476 GameState.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=De Munt id=68 zone=HAND zonePos=5 cardId=GAME_005 player=2] tag=ZONE value=GRAVEYARD 
+D 19:31:03.1623395 GameState.DebugPrintPower() - BLOCK_END
+D 19:31:03.1631314 GameState.DebugPrintPower() - BLOCK_START BlockType=PLAY Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id=15 zone=HAND zonePos=2 cardId= player=2] EffectCardId= EffectIndex=0 Target=0 SubOption=-1 
+D 19:31:03.1639233 GameState.DebugPrintPower() -     TAG_CHANGE Entity=Tegenstander#5678 tag=RESOURCES_USED value=1 
+D 19:31:03.1647152 GameState.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id=15 zone=HAND zonePos=2 cardId= player=2] tag=CARDTYPE value=SPELL 
+D 19:31:03.1655071 GameState.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id=15 zone=HAND zonePos=2 cardId= player=2] tag=ZONE value=SECRET 
+D 19:31:03.1662990 GameState.DebugPrintPower() - BLOCK_END
+D 19:31:03.1670909 GameState.DebugPrintPower() - BLOCK_START BlockType=PLAY Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id=16 zone=HAND zonePos=3 cardId= player=2] EffectCardId= EffectIndex=0 Target=0 SubOption=-1 
+D 19:31:03.1678828 GameState.DebugPrintPower() -     SHOW_ENTITY - Updating Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id=16 zone=HAND zonePos=3 cardId= player=2] CardID=CS2_106
+D 19:31:03.1686747 GameState.DebugPrintPower() -         tag=CARDTYPE value=WEAPON
+D 19:31:03.1694666 GameState.DebugPrintPower() -         tag=ATK value=3
+D 19:31:03.1702585 GameState.DebugPrintPower() -         tag=DURABILITY value=2
+D 19:31:03.1710504 GameState.DebugPrintPower() -         tag=ZONE value=PLAY
+D 19:31:03.1718423 GameState.DebugPrintPower() - BLOCK_END
+D 19:31:03.1726342 GameState.DebugPrintPower() - BLOCK_START BlockType=PLAY Entity=[entityName=Pantser op id=67 zone=PLAY zonePos=0 cardId=HERO_01bp player=2] EffectCardId= EffectIndex=0 Target=0 SubOption=-1 
+D 19:31:03.1734261 GameState.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Garrosh id=66 zone=PLAY zonePos=0 cardId=HERO_01 player=2] tag=ARMOR value=2 
+D 19:31:03.1742180 GameState.DebugPrintPower() - BLOCK_END
+D 19:31:03.1750099 GameState.DebugPrintPower() - BLOCK_START BlockType=ATTACK Entity=[entityName=Garrosh id=66 zone=PLAY zonePos=0 cardId=HERO_01 player=2] EffectCardId= EffectIndex=0 Target=5 SubOption=-1 
+D 19:31:03.1758018 GameState.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Leprakabouter id=5 zone=PLAY zonePos=1 cardId=EX1_029 player=1] tag=DAMAGE value=3 
+D 19:31:03.1765937 GameState.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Garrosh id=66 zone=PLAY zonePos=0 cardId=HERO_01 player=2] tag=DAMAGE value=1 
+D 19:31:03.1773856 GameState.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Vurige Strijdbijl id=16 zone=PLAY zonePos=0 cardId=CS2_106 player=2] tag=DAMAGE value=1 
+D 19:31:03.1781775 GameState.DebugPrintPower() - BLOCK_END
+D 19:31:03.1789694 GameState.DebugPrintPower() - BLOCK_START BlockType=DEATHS Entity=GameEntity EffectCardId= EffectIndex=0 Target=0 SubOption=-1 
+D 19:31:03.1797613 GameState.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Leprakabouter id=5 zone=PLAY zonePos=1 cardId=EX1_029 player=1] tag=ZONE value=GRAVEYARD 
+D 19:31:03.1805532 GameState.DebugPrintPower() - BLOCK_END
+D 19:31:03.1813451 GameState.DebugPrintPower() - BLOCK_START BlockType=PLAY Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id=17 zone=HAND zonePos=4 cardId= player=2] EffectCardId= EffectIndex=0 Target=0 SubOption=-1 
+D 19:31:03.1821370 GameState.DebugPrintPower() -     SHOW_ENTITY - Updating Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id=17 zone=HAND zonePos=4 cardId= player=2] CardID=QUEST_1
+D 19:31:03.1829289 GameState.DebugPrintPower() -         tag=CARDTYPE value=SPELL
+D 19:31:03.1837208 GameState.DebugPrintPower() -         tag=QUEST_PROGRESS_TOTAL value=6
+D 19:31:03.1845127 GameState.DebugPrintPower() -         tag=ZONE value=SECRET
+D 19:31:03.1853046 GameState.DebugPrintPower() - BLOCK_END
+D 19:31:03.1860965 GameState.DebugPrintPower() - TAG_CHANGE Entity=[entityName=Zoektocht naar Goud id=17 zone=SECRET zonePos=0 cardId=QUEST_1 player=2] tag=QUEST_PROGRESS value=2 DEF CHANGE
+D 19:31:03.1868884 GameState.DebugPrintPower() - TAG_CHANGE Entity=GameEntity tag=TURN value=3 
+D 19:31:03.1876803 GameState.DebugPrintPower() - BLOCK_START BlockType=TRIGGER Entity=Speler#1234 EffectCardId= EffectIndex=-1 Target=0 SubOption=-1 TriggerKeyword=TAG_NOT_SET
+D 19:31:03.1884722 GameState.DebugPrintPower() -     TAG_CHANGE Entity=Speler#1234 tag=RESOURCES value=2 
+D 19:31:03.1892641 GameState.DebugPrintPower() -     TAG_CHANGE Entity=Speler#1234 tag=RESOURCES_USED value=0 
+D 19:31:04.1900560 GameState.DebugPrintPower() -     SHOW_ENTITY - Updating Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id=9 zone=DECK zonePos=0 cardId= player=1] CardID=CS2_029
+D 19:31:04.1908479 GameState.DebugPrintPower() -         tag=CARDTYPE value=SPELL
+D 19:31:04.1916398 GameState.DebugPrintPower() -         tag=ZONE value=HAND
+D 19:31:04.1924317 GameState.DebugPrintPower() -         tag=ZONE_POSITION value=4
+D 19:31:04.1932236 GameState.DebugPrintPower() - BLOCK_END
+D 19:31:04.1940155 GameState.DebugPrintPower() - BLOCK_START BlockType=PLAY Entity=[entityName=IJsschicht id=7 zone=HAND zonePos=3 cardId=CS2_024 player=1] EffectCardId= EffectIndex=0 Target=66 SubOption=-1 
+D 19:31:04.1948074 GameState.DebugPrintPower() -     TAG_CHANGE Entity=Speler#1234 tag=RESOURCES_USED value=2 
+D 19:31:04.1955993 GameState.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=IJsschicht id=7 zone=HAND zonePos=3 cardId=CS2_024 player=1] tag=ZONE value=PLAY 
+D 19:31:04.1963912 GameState.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Garrosh id=66 zone=PLAY zonePos=0 cardId=HERO_01 player=2] tag=ARMOR value=0 
+D 19:31:04.1971831 GameState.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Garrosh id=66 zone=PLAY zonePos=0 cardId=HERO_01 player=2] tag=DAMAGE value=2 
+D 19:31:04.1979750 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=69 CardID=ENCH_2
+D 19:31:04.1987669 GameState.DebugPrintPower() -         tag=CONTROLLER value=1
+D 19:31:04.1995588 GameState.DebugPrintPower() -         tag=CARDTYPE value=ENCHANTMENT
+D 19:31:04.2003507 GameState.DebugPrintPower() -         tag=ATTACHED value=66
+D 19:31:04.2011426 GameState.DebugPrintPower() -         tag=ZONE value=PLAY
+D 19:31:04.2019345 GameState.DebugPrintPower() -     SUB_SPELL_START - SpellPrefabGUID=abc:123 Source=7 TargetCount=1
+D 19:31:04.2027264 GameState.DebugPrintPower() -         Target=66
+D 19:31:04.2035183 GameState.DebugPrintPower() -     SUB_SPELL_END
+D 19:31:04.2043102 GameState.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=IJsschicht id=7 zone=PLAY zonePos=0 cardId=CS2_024 player=1] tag=ZONE value=GRAVEYARD 
+D 19:31:04.2051021 GameState.DebugPrintPower() - BLOCK_END
+D 19:31:04.2058940 GameState.DebugPrintPower() - BLOCK_START BlockType=PLAY Entity=[entityName=Vuurbal id=4 zone=HAND zonePos=1 cardId=CS2_029 player=1] EffectCardId= EffectIndex=0 Target=66 SubOption=-1 
+D 19:31:04.2066859 GameState.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Vuurbal id=4 zone=HAND zonePos=1 cardId=CS2_029 player=1] tag=ZONE value=PLAY 
+D 19:31:04.2074778 GameState.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Garrosh id=66 zone=PLAY zonePos=0 cardId=HERO_01 player=2] tag=DAMAGE value=8 
+D 19:31:04.2082697 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=70 CardID=CS2_029
+D 19:31:04.2090616 GameState.DebugPrintPower() -         tag=CONTROLLER value=1
+D 19:31:04.2098535 GameState.DebugPrintPower() -         tag=CARDTYPE value=SPELL
+D 19:31:04.2106454 GameState.DebugPrintPower() -         tag=ZONE value=SETASIDE
+D 19:31:04.2114373 GameState.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Vuurbal id=70 zone=SETASIDE zonePos=0 cardId=CS2_029 player=1] tag=ZONE value=DECK 
+D 19:31:04.2122292 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=71 CardID=ENCH_1
+D 19:31:04.2130211 GameState.DebugPrintPower() -         tag=CONTROLLER value=1
+D 19:31:04.2138130 GameState.DebugPrintPower() -         tag=CARDTYPE value=ENCHANTMENT
+D 19:31:04.2146049 GameState.DebugPrintPower() -         tag=ATTACHED value=2
+D 19:31:04.2153968 GameState.DebugPrintPower() -         tag=ZONE value=PLAY
+D 19:31:04.2161887 GameState.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Vuurbal id=4 zone=PLAY zonePos=0 cardId=CS2_029 player=1] tag=ZONE value=GRAVEYARD 
+D 19:31:04.2169806 GameState.DebugPrintPower() - BLOCK_END
+D 19:31:04.2177725 GameState.DebugPrintPower() - BLOCK_START BlockType=POWER Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id=15 zone=SECRET zonePos=0 cardId= player=2] EffectCardId= EffectIndex=0 Target=0 SubOption=-1 
+D 19:31:04.2185644 GameState.DebugPrintPower() -     CHANGE_ENTITY - Updating Entity=[entityName=Leprakabouter id=8 zone=HAND zonePos=4 cardId=EX1_029 player=1] CardID=CS2_182
+D 19:31:04.2193563 GameState.DebugPrintPower() -         tag=CARDTYPE value=MINION
+D 19:31:04.2201482 GameState.DebugPrintPower() -         tag=COST value=4
+D 19:31:04.2209401 GameState.DebugPrintPower() - BLOCK_END
+D 19:31:05.2217320 GameState.DebugPrintPower() - BLOCK_START BlockType=TRIGGER Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id=15 zone=SECRET zonePos=0 cardId= player=2] EffectCardId= EffectIndex=0 Target=0 SubOption=-1 
+D 19:31:05.2225239 GameState.DebugPrintPower() -     SHOW_ENTITY - Updating Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id=15 zone=SECRET zonePos=0 cardId= player=2] CardID=EX1_554
+D 19:31:05.2233158 GameState.DebugPrintPower() -         tag=ZONE value=SECRET
+D 19:31:05.2241077 GameState.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Slangenval id=15 zone=SECRET zonePos=0 cardId=EX1_554 player=2] tag=ZONE value=GRAVEYARD 
+D 19:31:05.2248996 GameState.DebugPrintPower() - BLOCK_END
+D 19:31:05.2256915 GameState.DebugPrintPower() - TAG_CHANGE Entity=UNKNOWN HUMAN PLAYER tag=NUM_CARDS_PLAYED_THIS_TURN value=1 
+D 19:31:05.2264834 GameState.DebugPrintPower() - TAG_CHANGE Entity=Speler#1234 tag=CORPSES value=1 
+D 19:31:05.2272753 GameState.DebugPrintPower() - TAG_CHANGE Entity=Tegenstander#5678 tag=FATIGUE value=1 
+D 19:31:05.2280672 GameState.DebugPrintPower() - TAG_CHANGE Entity=[entityName=Jaina id=64 zone=PLAY zonePos=0 cardId=HERO_08 player=1] tag=DAMAGE value=4 
+D 19:31:05.2288591 GameState.DebugPrintPower() - TAG_CHANGE Entity=[entityName=Jaina id=64 zone=PLAY zonePos=0 cardId=HERO_08 player=1] tag=ARMOR value=onzin 
+D 19:31:05.2296510 GameState.DebugPrintPower() - TAG_CHANGE Entity=Speler#1234 tag=PLAYSTATE value=WINNING 
+D 19:31:05.2304429 GameState.DebugPrintPower() - TAG_CHANGE Entity=Tegenstander#5678 tag=PLAYSTATE value=LOSING 
+D 19:31:05.2312348 GameState.DebugPrintPower() - TAG_CHANGE Entity=Speler#1234 tag=PLAYSTATE value=WON 
+D 19:31:05.2320267 GameState.DebugPrintPower() - TAG_CHANGE Entity=Tegenstander#5678 tag=PLAYSTATE value=LOST 
+D 19:31:05.2328186 GameState.DebugPrintPower() - TAG_CHANGE Entity=GameEntity tag=STATE value=COMPLETE 
+D 19:31:05.2336105 PowerTaskList.DebugPrintPower() -     TAG_CHANGE Entity=GameEntity tag=STATE value=COMPLETE 
+D 19:31:05.2344024 GameState.DebugPrintGame() - PlayerID=1, PlayerName=Speler#1234
+D 19:31:05.2351943 GameState.DebugPrintGame() - PlayerID=2, PlayerName=UNKNOWN HUMAN PLAYER
+D 19:31:05.2359862 GameState.DebugPrintPower() - CREATE_GAME
+D 19:31:05.2367781 GameState.DebugPrintPower() -     GameEntity EntityID=1
+D 19:31:05.2375700 GameState.DebugPrintPower() -         tag=TURN value=0
+D 19:31:05.2383619 GameState.DebugPrintPower() -     Player EntityID=2 PlayerID=1 GameAccountId=[hi=144115193835963207 lo=11111111]
+D 19:31:05.2391538 GameState.DebugPrintPower() -         tag=HERO_ENTITY value=40
+D 19:31:05.2399457 GameState.DebugPrintPower() -     Player EntityID=3 PlayerID=2 GameAccountId=[hi=0 lo=0]
+D 19:31:05.2407376 GameState.DebugPrintPower() -         tag=HERO_ENTITY value=41
+D 19:31:05.2415295 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=4 CardID=
+D 19:31:05.2423214 GameState.DebugPrintPower() -         tag=ZONE value=DECK
+D 19:31:05.2431133 GameState.DebugPrintPower() -         tag=CONTROLLER value=1
+D 19:31:05.2439052 GameState.DebugPrintPower() -         tag=ENTITY_ID value=4
+D 19:31:05.2446971 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=5 CardID=
+D 19:31:05.2454890 GameState.DebugPrintPower() -         tag=ZONE value=DECK
+D 19:31:05.2462809 GameState.DebugPrintPower() -         tag=CONTROLLER value=1
+D 19:31:05.2470728 GameState.DebugPrintPower() -         tag=ENTITY_ID value=5
+D 19:31:05.2478647 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=6 CardID=
+D 19:31:05.2486566 GameState.DebugPrintPower() -         tag=ZONE value=DECK
+D 19:31:05.2494485 GameState.DebugPrintPower() -         tag=CONTROLLER value=1
+D 19:31:05.2502404 GameState.DebugPrintPower() -         tag=ENTITY_ID value=6
+D 19:31:05.2510323 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=7 CardID=
+D 19:31:05.2518242 GameState.DebugPrintPower() -         tag=ZONE value=DECK
+D 19:31:05.2526161 GameState.DebugPrintPower() -         tag=CONTROLLER value=1
+D 19:31:06.2534080 GameState.DebugPrintPower() -         tag=ENTITY_ID value=7
+D 19:31:06.2541999 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=8 CardID=
+D 19:31:06.2549918 GameState.DebugPrintPower() -         tag=ZONE value=DECK
+D 19:31:06.2557837 GameState.DebugPrintPower() -         tag=CONTROLLER value=1
+D 19:31:06.2565756 GameState.DebugPrintPower() -         tag=ENTITY_ID value=8
+D 19:31:06.2573675 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=9 CardID=
+D 19:31:06.2581594 GameState.DebugPrintPower() -         tag=ZONE value=DECK
+D 19:31:06.2589513 GameState.DebugPrintPower() -         tag=CONTROLLER value=2
+D 19:31:06.2597432 GameState.DebugPrintPower() -         tag=ENTITY_ID value=9
+D 19:31:06.2605351 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=10 CardID=
+D 19:31:06.2613270 GameState.DebugPrintPower() -         tag=ZONE value=DECK
+D 19:31:06.2621189 GameState.DebugPrintPower() -         tag=CONTROLLER value=2
+D 19:31:06.2629108 GameState.DebugPrintPower() -         tag=ENTITY_ID value=10
+D 19:31:06.2637027 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=11 CardID=
+D 19:31:06.2644946 GameState.DebugPrintPower() -         tag=ZONE value=DECK
+D 19:31:06.2652865 GameState.DebugPrintPower() -         tag=CONTROLLER value=2
+D 19:31:06.2660784 GameState.DebugPrintPower() -         tag=ENTITY_ID value=11
+D 19:31:06.2668703 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=12 CardID=
+D 19:31:06.2676622 GameState.DebugPrintPower() -         tag=ZONE value=DECK
+D 19:31:06.2684541 GameState.DebugPrintPower() -         tag=CONTROLLER value=2
+D 19:31:06.2692460 GameState.DebugPrintPower() -         tag=ENTITY_ID value=12
+D 19:31:06.2700379 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=13 CardID=
+D 19:31:06.2708298 GameState.DebugPrintPower() -         tag=ZONE value=DECK
+D 19:31:06.2716217 GameState.DebugPrintPower() -         tag=CONTROLLER value=2
+D 19:31:06.2724136 GameState.DebugPrintPower() -         tag=ENTITY_ID value=13
+D 19:31:06.2732055 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=40 CardID=HERO_08
+D 19:31:06.2739974 GameState.DebugPrintPower() -         tag=HEALTH value=30
+D 19:31:06.2747893 GameState.DebugPrintPower() -         tag=ZONE value=PLAY
+D 19:31:06.2755812 GameState.DebugPrintPower() -         tag=CONTROLLER value=1
+D 19:31:06.2763731 GameState.DebugPrintPower() -         tag=CARDTYPE value=HERO
+D 19:31:06.2771650 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=41 CardID=HERO_01
+D 19:31:06.2779569 GameState.DebugPrintPower() -         tag=HEALTH value=30
+D 19:31:06.2787488 GameState.DebugPrintPower() -         tag=ZONE value=PLAY
+D 19:31:06.2795407 GameState.DebugPrintPower() -         tag=CONTROLLER value=2
+D 19:31:06.2803326 GameState.DebugPrintPower() -         tag=CARDTYPE value=HERO
+D 19:31:06.2811245 GameState.DebugPrintPower() - BLOCK_START BlockType=TRIGGER Entity=GameEntity EffectCardId= EffectIndex=-1 Target=0 SubOption=-1 TriggerKeyword=TAG_NOT_SET
+D 19:31:06.2819164 GameState.DebugPrintPower() -     SHOW_ENTITY - Updating Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id=4 zone=DECK zonePos=0 cardId= player=1] CardID=CS2_182
+D 19:31:06.2827083 GameState.DebugPrintPower() -         tag=CARDTYPE value=MINION
+D 19:31:06.2835002 GameState.DebugPrintPower() -         tag=ZONE value=HAND
+D 19:31:06.2842921 GameState.DebugPrintPower() -         tag=ZONE_POSITION value=1
+D 19:31:07.2850840 GameState.DebugPrintPower() -     SHOW_ENTITY - Updating Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id=5 zone=DECK zonePos=0 cardId= player=1] CardID=EX1_015
+D 19:31:07.2858759 GameState.DebugPrintPower() -         tag=CARDTYPE value=MINION
+D 19:31:07.2866678 GameState.DebugPrintPower() -         tag=ZONE value=HAND
+D 19:31:07.2874597 GameState.DebugPrintPower() -         tag=ZONE_POSITION value=2
+D 19:31:07.2882516 GameState.DebugPrintPower() -     TAG_CHANGE Entity=UNKNOWN HUMAN PLAYER tag=RESOURCES value=1 
+D 19:31:07.2890435 GameState.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id=9 zone=DECK zonePos=0 cardId= player=2] tag=ZONE value=HAND 
+D 19:31:07.2898354 GameState.DebugPrintPower() - BLOCK_END
+D 19:31:07.2906273 GameState.DebugPrintPower() - TAG_CHANGE Entity=GameEntity tag=TURN value=1 
+D 19:31:07.2914192 GameState.DebugPrintPower() - BLOCK_START BlockType=PLAY Entity=[entityName=Ingenieur id=5 zone=HAND zonePos=2 cardId=EX1_015 player=1] EffectCardId= EffectIndex=0 Target=0 SubOption=-1 
+D 19:31:07.2922111 GameState.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Ingenieur id=5 zone=HAND zonePos=2 cardId=EX1_015 player=1] tag=ZONE value=PLAY 
+D 19:31:07.2930030 GameState.DebugPrintPower() - BLOCK_END
